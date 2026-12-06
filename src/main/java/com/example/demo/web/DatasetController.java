@@ -6,9 +6,6 @@ import com.example.demo.dataset.QuestionType;
 import com.example.demo.dataset.validation.QuestionTypeValidator;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -74,10 +71,6 @@ public class DatasetController {
 
     @GetMapping("/samples/{fileName:.+}")
     public ResponseEntity<byte[]> sample(@PathVariable String fileName) {
-        byte[] body = studio.sampleFile(fileName).getBytes(StandardCharsets.UTF_8);
-        return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName).build().toString())
-            .contentType(MediaType.TEXT_PLAIN)
-            .body(body);
+        return Downloads.attachment(fileName, "text/plain", studio.sampleFile(fileName).getBytes(StandardCharsets.UTF_8));
     }
 }

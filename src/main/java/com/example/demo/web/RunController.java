@@ -6,9 +6,6 @@ import com.example.demo.evaluation.Verdict;
 import com.example.demo.export.ExportService;
 import com.example.demo.shared.EvalStudioException;
 import java.util.List;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -64,12 +61,7 @@ public class RunController {
                          Model model) {
         EvaluationRun run = studio.run(id);
         List<ModelResponse> all = studio.responses(id);
-        List<ModelResponse> shown = all.stream()
-            .filter(r -> modelFilter == null || modelFilter.isBlank() || r.getModelName().equals(modelFilter))
-            .filter(r -> verdictFilter == null || r.getFinalVerdict() == verdictFilter)
-            .filter(r -> categoryFilter == null || categoryFilter.isBlank()
-                || r.getQuestion().getCategory().equals(categoryFilter))
-            .toList();
+        List<ModelResponse> shown = new ResponseFilter(modelFilter, verdictFilter, categoryFilter).apply(all);
 
         model.addAttribute("active", "runs");
         model.addAttribute("run", run);
@@ -113,10 +105,6 @@ public class RunController {
     @GetMapping("/runs/{id}/export.{format}")
     public ResponseEntity<byte[]> export(@PathVariable Long id, @PathVariable String format) {
         ExportService.ExportedFile file = studio.export(id, format);
-        return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(file.fileName()).build().toString())
-            .contentType(MediaType.parseMediaType(file.contentType() + ";charset=UTF-8"))
-            .body(file.content());
+        return Downloads.attachment(file.fileName(), file.contentType(), file.content());
     }
 }

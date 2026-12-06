@@ -43,6 +43,10 @@ public enum AppConfig {
         return 2;
     }
 
+    public int defaultRetryBackoffMillis() {
+        return 500;
+    }
+
     public double defaultPassThreshold() {
         return 0.8;
     }

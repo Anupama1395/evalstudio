@@ -12,6 +12,15 @@ public class SetVerdictCommand implements ReviewCommand {
     private final String note;
     private ReviewLedger.Applied applied;
 
+    /** Factory method: the invoker asks for "a command for this verdict" without naming classes. */
+    public static SetVerdictCommand forVerdict(ReviewLedger ledger, Long responseId, Verdict verdict, String note) {
+        return switch (verdict) {
+            case PASS -> new MarkPassCommand(ledger, responseId, note);
+            case FAIL -> new MarkFailCommand(ledger, responseId, note);
+            case NEEDS_REVIEW -> new ReopenCommand(ledger, responseId, note);
+        };
+    }
+
     public SetVerdictCommand(ReviewLedger ledger, Long responseId, Verdict verdict, String note) {
         this.ledger = ledger;
         this.responseId = responseId;

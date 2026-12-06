@@ -3,7 +3,9 @@ package com.example.demo.review;
 import com.example.demo.evaluation.ModelResponse;
 import com.example.demo.evaluation.ModelResponseRepository;
 import com.example.demo.evaluation.Verdict;
-import com.example.demo.review.command.*;
+import com.example.demo.review.command.CommandHistory;
+import com.example.demo.review.command.ReviewCommand;
+import com.example.demo.review.command.SetVerdictCommand;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,11 +41,7 @@ public class ReviewService {
     }
 
     public String decide(Long responseId, Verdict verdict, String note) {
-        ReviewCommand command = switch (verdict) {
-            case PASS -> new MarkPassCommand(ledger, responseId, note);
-            case FAIL -> new MarkFailCommand(ledger, responseId, note);
-            case NEEDS_REVIEW -> new ReopenCommand(ledger, responseId, note);
-        };
+        ReviewCommand command = SetVerdictCommand.forVerdict(ledger, responseId, verdict, note);
         command.execute();
         history.push(command);
         events.publishEvent(new ReviewDecidedEvent(responseId, command.description(), false));

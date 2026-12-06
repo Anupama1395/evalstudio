@@ -33,7 +33,7 @@ public class ProviderRegistry {
     public LLMProvider create(String name, boolean useCache) {
         LLMProvider provider = factoryFor(resolve(name)).createProvider();
         provider = new LoggingProvider(provider);
-        provider = new RetryingProvider(provider, settings.retryAttempts(), 500);
+        provider = new RetryingProvider(provider, settings.retryAttempts(), settings.retryBackoffMillis());
         if (useCache) {
             provider = new CachingProvider(provider, cache);
         }

@@ -11,14 +11,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python, Boolean seedSamples) {
 
     public EvalStudioProperties {
-        ollama = ollama != null ? ollama : new Ollama(null, null, 0, null, null, 0, 0);
+        ollama = ollama != null ? ollama : new Ollama(null, null, 0, null, null, 0, 0, 0);
         verdict = verdict != null ? verdict : new Verdict(0, 0);
         python = python != null ? python : new Python(null, 0, 0);
         seedSamples = seedSamples == null || seedSamples;
     }
 
     public record Ollama(String baseUrl, List<String> models, int timeoutSeconds,
-                         Double temperature, Integer seed, int maxTokens, int retryAttempts) {
+                         Double temperature, Integer seed, int maxTokens, int retryAttempts,
+                         int retryBackoffMillis) {
         public Ollama {
             AppConfig d = AppConfig.INSTANCE;
             baseUrl = isBlank(baseUrl) ? d.defaultOllamaUrl() : baseUrl;
@@ -28,6 +29,7 @@ public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python
             seed = seed != null ? seed : d.defaultSeed();
             maxTokens = maxTokens > 0 ? maxTokens : d.defaultMaxTokens();
             retryAttempts = retryAttempts > 0 ? retryAttempts : d.defaultRetryAttempts();
+            retryBackoffMillis = retryBackoffMillis > 0 ? retryBackoffMillis : d.defaultRetryBackoffMillis();
         }
     }
 
