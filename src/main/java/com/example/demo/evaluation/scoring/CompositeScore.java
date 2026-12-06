@@ -1,4 +1,4 @@
-package com.example.demo.metrics;
+package com.example.demo.evaluation.scoring;
 
 import java.util.List;
 

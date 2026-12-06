@@ -1,6 +1,6 @@
 package com.example.demo;
 
-import com.example.demo.metrics.*;
+import com.example.demo.evaluation.scoring.*;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;

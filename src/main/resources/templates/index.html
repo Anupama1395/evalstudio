@@ -163,25 +163,25 @@
 
         <div class="card">
             Exact Match Accuracy
-            <strong th:text="${#numbers.formatDecimal(accuracy,1,1) + '%'}">
+            <strong th:text="${#numbers.formatDecimal(summary.accuracy(),1,1) + '%'}">
             </strong>
         </div>
 
         <div class="card">
             Overall Score
-            <strong th:text="${#numbers.formatDecimal(overall,1,1) + '%'}">
+            <strong th:text="${#numbers.formatDecimal(summary.overall(),1,1) + '%'}">
             </strong>
         </div>
 
         <div class="card">
             Average Latency
-            <strong th:text="${#numbers.formatDecimal(latency,1,1) + ' ms'}">
+            <strong th:text="${#numbers.formatDecimal(summary.averageLatencyMs(),1,1) + ' ms'}">
             </strong>
         </div>
 
         <div class="card">
             Failed Cases
-            <strong th:text="${failures}"></strong>
+            <strong th:text="${summary.failures()}"></strong>
         </div>
 
     </div>
@@ -218,8 +218,8 @@
 
                     <td th:text="${r.latencyMs() + ' ms'}"></td>
 
-                    <td th:class="${r.exactMatch() == 1 ? 'pass' : 'fail'}"
-                        th:text="${r.exactMatch() == 1 ? 'PASS' : 'FAIL'}">
+                    <td th:class="${r.verdict().name() == 'PASS' ? 'pass' : 'fail'}"
+                        th:text="${r.verdict()}">
                     </td>
                 </tr>
             </tbody>

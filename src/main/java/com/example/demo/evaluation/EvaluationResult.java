@@ -1,4 +1,4 @@
-package com.example.demo.model;
+package com.example.demo.evaluation;
 
 public record EvaluationResult(
     String caseId,
@@ -8,5 +8,6 @@ public record EvaluationResult(
     double exactMatch,
     double similarity,
     double overallScore,
-    long latencyMs
+    long latencyMs,
+    Verdict verdict
 ) {}

@@ -1,6 +1,5 @@
-package com.example.demo.repository;
+package com.example.demo.dataset;
 
-import com.example.demo.model.EvaluationCase;
 import java.util.List;
 import org.springframework.stereotype.Repository;
 
