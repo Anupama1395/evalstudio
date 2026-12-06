@@ -1,0 +1,42 @@
+@startuml
+title Sequence - Start a run (request to response)
+autonumber
+actor User
+participant RunController
+participant EvalStudioFacade
+participant RunService
+database H2
+participant RunExecutor
+participant "LlmEvaluationPipeline\n(Template Method)" as P
+participant ProviderRegistry
+participant "Cache>Retry>Logging\n>OllamaAdapter" as LLM
+participant "ScorerFactory\n+ QuestionScorer" as S
+participant "Spring events" as E
+User -> RunController : POST /runs (dataset, models)
+RunController -> EvalStudioFacade : startRun(...)
+EvalStudioFacade -> EvalStudioFacade : RunRequest.builder()...build()
+EvalStudioFacade -> RunService : startRun(request)
+RunService -> ProviderRegistry : resolve + isAvailable(model)
+RunService -> H2 : save EvaluationRun (QUEUED)
+RunService -> RunExecutor : submit(runId)
+RunController --> User : 302 redirect /runs/{id}
+note over RunExecutor : background thread
+RunExecutor -> H2 : markStarted (RUNNING)
+RunExecutor -> P : execute(run, questions)
+loop each model, each question
+  P -> ProviderRegistry : createProvider(model)
+  P -> LLM : generate(prompt)
+  LLM --> P : answer
+  P -> S : score(question, answer)
+  S --> P : ScoreResult
+  P -> H2 : save ModelResponse(verdict)
+  P -> E : ResponseEvaluatedEvent
+  E -> H2 : RunProgressListener: completed+1
+end
+RunExecutor -> H2 : markFinished (COMPLETED)
+RunExecutor -> E : RunFinishedEvent
+User -> RunController : GET /api/runs/{id}/progress (every 1.5 s)
+RunController --> User : JSON {finished: true}
+User -> RunController : GET /runs/{id} + /api/runs/{id}/summary
+RunController --> User : HTML + Chart.js data
+@enduml

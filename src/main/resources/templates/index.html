@@ -1,258 +1,104 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>EvalStudio</title>
-
-    <style>
-        * { box-sizing: border-box; }
-
-        body {
-            font-family: Arial, sans-serif;
-            background: #f3f6fa;
-            color: #1e293b;
-            margin: 0;
-        }
-
-        header {
-            background: #14253d;
-            color: white;
-            padding: 28px 5%;
-        }
-
-        header h1 { margin: 0 0 8px; }
-        header p { color: #bacde3; margin: 0; }
-
-        main {
-            width: 92%;
-            max-width: 1400px;
-            margin: 25px auto;
-        }
-
-        .panel {
-            background: white;
-            padding: 24px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            border: 1px solid #e2e8f0;
-            overflow-x: auto;
-        }
-
-        .cards {
-            display: grid;
-            grid-template-columns:
-                repeat(auto-fit,minmax(150px,1fr));
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-
-        .card {
-            background: white;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 20px;
-        }
-
-        .card strong {
-            display: block;
-            font-size: 30px;
-            margin-top: 10px;
-            color: #1d4ed8;
-        }
-
-        select, button {
-            padding: 12px;
-            border-radius: 6px;
-            border: 1px solid #cbd5e1;
-            font-size: 15px;
-        }
-
-        button {
-            background: #2563eb;
-            color: white;
-            cursor: pointer;
-            border: none;
-        }
-
-        button:hover { background: #1d4ed8; }
-
-        table {
-            border-collapse: collapse;
-            width: 100%;
-            font-size: 14px;
-        }
-
-        th, td {
-            text-align: left;
-            padding: 12px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        th { background: #eef2f7; }
-
-        .pass { color: #15803d; font-weight: bold; }
-        .fail { color: #b91c1c; font-weight: bold; }
-
-        .error {
-            color: #b91c1c;
-            padding: 15px;
-            background: #fee2e2;
-        }
-
-        .note {
-            color: #64748b;
-            font-size: 13px;
-        }
-    </style>
-</head>
-
+<head th:replace="~{fragments :: head('Dashboard')}"></head>
 <body>
-
-<header>
-    <h1>EvalStudio</h1>
-    <p>LLM Evaluation and Benchmarking Platform</p>
-</header>
-
+<header th:replace="~{fragments :: nav}"></header>
 <main>
-
-<section class="panel">
-    <h2>Run an Evaluation</h2>
-
-    <form method="post" action="/evaluate">
-        <label for="provider">Model provider:</label>
-
-        <select id="provider" name="provider">
-            <option value="mock">
-                Mock Model (Simulation)
-            </option>
-            <option value="ollama">
-                Ollama (Local LLM)
-            </option>
-        </select>
-
-        <button type="submit">Run Evaluation</button>
-    </form>
-
-    <p class="note">
-        Mock mode requires no API key.
-        Ollama mode requires a locally running model.
-    </p>
-
-    <p class="error" th:if="${error != null}"
-       th:text="${error}"></p>
-</section>
-
-<div th:if="${results != null}">
-
-    <p>
-        Provider:
-        <strong th:text="${provider}"></strong>
-    </p>
-
-    <p class="note" th:if="${provider == 'mock'}">
-        These are simulated results, not real LLM benchmarks.
-    </p>
-
-    <div class="cards">
-
-        <div class="card">
-            Test Cases
-            <strong th:text="${results.size()}"></strong>
+    <div class="page-head">
+        <div>
+            <h1>Dashboard</h1>
+            <p class="subtitle">Upload datasets, benchmark LLMs, review borderline answers and compare models.</p>
         </div>
-
-        <div class="card">
-            Exact Match Accuracy
-            <strong th:text="${#numbers.formatDecimal(summary.accuracy(),1,1) + '%'}">
-            </strong>
+        <div class="actions">
+            <a class="btn" th:href="@{/runs/new}">Start an evaluation</a>
+            <a class="btn btn-secondary" th:href="@{/datasets}">Upload a dataset</a>
         </div>
-
-        <div class="card">
-            Overall Score
-            <strong th:text="${#numbers.formatDecimal(summary.overall(),1,1) + '%'}">
-            </strong>
-        </div>
-
-        <div class="card">
-            Average Latency
-            <strong th:text="${#numbers.formatDecimal(summary.averageLatencyMs(),1,1) + ' ms'}">
-            </strong>
-        </div>
-
-        <div class="card">
-            Failed Cases
-            <strong th:text="${summary.failures()}"></strong>
-        </div>
-
     </div>
 
-    <section class="panel">
-        <h2>Evaluation Results</h2>
+    <div class="cards">
+        <div class="card">Datasets <strong th:text="${stats.datasets()}">0</strong></div>
+        <div class="card">Evaluation runs <strong th:text="${stats.runs()}">0</strong></div>
+        <div class="card">Answers evaluated <strong th:text="${stats.responses()}">0</strong></div>
+        <div class="card">Awaiting review <strong th:text="${stats.pendingReview()}">0</strong>
+            <small><a th:href="@{/review}">Open review queue</a></small></div>
+        <div class="card">Human decisions <strong th:text="${stats.decisions()}">0</strong></div>
+    </div>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Prompt</th>
-                    <th>Expected Answer</th>
-                    <th>Model Response</th>
-                    <th>Similarity</th>
-                    <th>Overall Score</th>
-                    <th>Latency</th>
-                    <th>Status</th>
+    <div class="grid-2">
+        <section class="panel">
+            <h2>Model leaderboard</h2>
+            <p class="note">Pass rate across all completed runs, after human review.</p>
+            <div th:if="${leaderboard.isEmpty()}" class="empty">No completed runs yet.</div>
+            <div th:unless="${leaderboard.isEmpty()}">
+                <div class="chart-box"><canvas id="chart-leaderboard"></canvas></div>
+                <table>
+                    <thead><tr><th>Model</th><th class="num">Answers</th><th class="num">Pass rate</th>
+                        <th class="num">Avg score</th><th class="num">Avg latency</th></tr></thead>
+                    <tbody>
+                    <tr th:each="e : ${leaderboard}">
+                        <td th:text="${e.model()}"></td>
+                        <td class="num" th:text="${e.responses()}"></td>
+                        <td class="num" th:text="${#numbers.formatDecimal(e.passRate(),1,1)} + '%'"></td>
+                        <td class="num" th:text="${#numbers.formatDecimal(e.averageScore(),1,1)} + '%'"></td>
+                        <td class="num" th:text="${#numbers.formatDecimal(e.averageLatencyMs(),1,0)} + ' ms'"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Models</h2>
+            <table>
+                <thead><tr><th>Model</th><th>Type</th><th>Status</th></tr></thead>
+                <tbody>
+                <tr th:each="p : ${providers}">
+                    <td th:text="${p.label()}"></td>
+                    <td th:text="${p.kind()}"></td>
+                    <td>
+                        <span class="badge" th:classappend="${p.available()} ? 'badge-ok' : 'badge-off'"
+                              th:text="${p.available()} ? 'Available' : 'Unavailable'"></span>
+                        <div class="note" th:text="${p.detail()}"></div>
+                    </td>
                 </tr>
-            </thead>
+                </tbody>
+            </table>
+        </section>
+    </div>
 
-            <tbody>
-                <tr th:each="r : ${results}">
-                    <td th:text="${r.caseId()}"></td>
-                    <td th:text="${r.prompt()}"></td>
-                    <td th:text="${r.expectedAnswer()}"></td>
-                    <td th:text="${r.actualAnswer()}"></td>
-
-                    <td th:text="${#numbers.formatDecimal(r.similarity() * 100,1,1) + '%'}">
-                    </td>
-
-                    <td th:text="${#numbers.formatDecimal(r.overallScore() * 100,1,1) + '%'}">
-                    </td>
-
-                    <td th:text="${r.latencyMs() + ' ms'}"></td>
-
-                    <td th:class="${r.verdict().name() == 'PASS' ? 'pass' : 'fail'}"
-                        th:text="${r.verdict()}">
-                    </td>
+    <div class="grid-2">
+        <section class="panel">
+            <h2>Recent runs</h2>
+            <div th:if="${runs.isEmpty()}" class="empty">No runs yet. <a th:href="@{/runs/new}">Start one.</a></div>
+            <table th:unless="${runs.isEmpty()}">
+                <thead><tr><th>Run</th><th>Models</th><th>Status</th><th>Created</th></tr></thead>
+                <tbody>
+                <tr th:each="run : ${runs}">
+                    <td><a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}"></a></td>
+                    <td th:text="${run.modelNames.size()}"></td>
+                    <td><span class="badge" th:classappend="'badge-' + ${run.status}" th:text="${run.status}"></span></td>
+                    <td th:text="${#temporals.format(run.createdAt, 'MMM d, HH:mm')}"></td>
                 </tr>
-            </tbody>
-        </table>
-    </section>
-</div>
+                </tbody>
+            </table>
+        </section>
 
-<section class="panel">
-    <h2>Benchmark Dataset</h2>
-
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Prompt</th>
-                <th>Reference Answer</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            <tr th:each="c : ${dataset}">
-                <td th:text="${c.id()}"></td>
-                <td th:text="${c.prompt()}"></td>
-                <td th:text="${c.expectedAnswer()}"></td>
-            </tr>
-        </tbody>
-    </table>
-</section>
-
-<p class="note">
-    CS5800 | Advanced Software Engineering | Anupama Singh
-</p>
-
+        <section class="panel">
+            <h2>Recent activity</h2>
+            <div th:if="${activity.isEmpty()}" class="empty">Nothing yet.</div>
+            <table th:unless="${activity.isEmpty()}">
+                <tbody>
+                <tr th:each="a : ${activity}">
+                    <td><span class="badge badge-type" th:text="${a.kind}"></span></td>
+                    <td><a th:href="${a.link}" th:text="${a.message}"></a></td>
+                    <td class="muted" th:text="${#temporals.format(a.createdAt, 'MMM d, HH:mm')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

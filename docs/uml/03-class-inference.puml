@@ -1,0 +1,55 @@
+@startuml
+title inference module - Factory Method, Adapter, Decorator
+interface LLMProvider {
+  +name() : String
+  +generate(prompt : String) : String
+}
+abstract class ProviderFactory <<Factory Method>> {
+  +{abstract} createProvider() : LLMProvider
+}
+class MockFactory
+class OllamaFactory {
+  -client : OllamaClient
+  -model : String
+  -options : Map
+}
+ProviderFactory <|-- MockFactory
+ProviderFactory <|-- OllamaFactory
+class MockProvider
+class OllamaAdapter <<Adapter>> {
+  -client : OllamaClient
+  -model : String
+  +generate(prompt) : String
+}
+class OllamaClient <<Adaptee>> {
+  +generate(model, prompt, options) : Map
+  +installedModels() : List<String>
+}
+LLMProvider <|.. MockProvider
+LLMProvider <|.. OllamaAdapter
+OllamaAdapter --> OllamaClient
+MockFactory ..> MockProvider : creates
+OllamaFactory ..> OllamaAdapter : creates
+abstract class ProviderDecorator <<Decorator>> {
+  #delegate : LLMProvider
+}
+LLMProvider <|.. ProviderDecorator
+ProviderDecorator o--> LLMProvider : wraps
+class CachingProvider
+class RetryingProvider
+class LoggingProvider
+ProviderDecorator <|-- CachingProvider
+ProviderDecorator <|-- RetryingProvider
+ProviderDecorator <|-- LoggingProvider
+CachingProvider --> ResponseCache
+class ProviderRegistry {
+  +create(name, useCache) : LLMProvider
+  +resolve(name) : String
+  +providers() : List<ProviderInfo>
+}
+ProviderRegistry ..> ProviderFactory : chooses
+ProviderRegistry ..> ProviderDecorator : stacks
+class PromptBuilder {
+  +build(q : Question) : String
+}
+@enduml

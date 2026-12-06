@@ -1,0 +1,67 @@
+@startuml
+title Data model (H2, JPA)
+hide circle
+skinparam linetype ortho
+entity dataset {
+  *id : bigint <<PK>>
+  --
+  name : varchar(200) <<unique>>
+  description, source_file_name
+  created_at
+}
+entity question {
+  *id : bigint <<PK>>
+  --
+  dataset_id <<FK>>
+  external_id (unique per dataset)
+  category, type
+  prompt, expected_answer
+  choices, test_code
+}
+entity evaluation_run {
+  *id : bigint <<PK>>
+  --
+  dataset_id <<FK>>
+  name, status, use_cache
+  total_tasks, completed_tasks
+  created_at, started_at, finished_at
+  error_message
+}
+entity run_model {
+  run_id <<FK>>, position
+  model_name
+}
+entity run_question {
+  run_id <<FK>>, position
+  question_id
+}
+entity model_response {
+  *id : bigint <<PK>>
+  --
+  run_id <<FK>>, question_id <<FK>>
+  model_name, response_text, extracted_answer
+  latency_ms, error_message
+  exact_match, similarity, overall_score
+  execution_output
+  auto_verdict, final_verdict, review_note
+}
+entity review_decision {
+  *id : bigint <<PK>>
+  --
+  response_id <<FK>>
+  previous_verdict, new_verdict
+  note, decided_at, undone
+}
+entity activity_entry {
+  *id : bigint <<PK>>
+  --
+  kind, message, link, created_at
+}
+dataset ||--o{ question
+dataset ||--o{ evaluation_run
+evaluation_run ||--o{ run_model
+evaluation_run ||--o{ run_question
+evaluation_run ||--o{ model_response
+question ||--o{ model_response
+model_response ||--o{ review_decision
+@enduml

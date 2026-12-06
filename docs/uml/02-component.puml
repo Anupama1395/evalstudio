@@ -1,0 +1,62 @@
+@startuml
+title EvalStudio - Modular Monolith (one Spring Boot JAR)
+skinparam componentStyle rectangle
+node "EvalStudio.jar (single deployable)" {
+  package "web" {
+    [Controllers and ApiController] as C
+    [EvalStudioFacade] as F
+  }
+  package "dataset" {
+    [DatasetService] as DS
+  }
+  package "inference" {
+    [ProviderRegistry] as PR
+  }
+  package "evaluation" {
+    [RunService] as RS
+    [RunExecutor] as RE
+    [LlmEvaluationPipeline] as P
+  }
+  package "review" {
+    [ReviewService] as RV
+  }
+  package "analytics" {
+    [AnalyticsService] as AN
+  }
+  package "export" {
+    [ExportService] as EX
+  }
+  package "activity" {
+    [ActivityLogListener] as AL
+  }
+  package "shared" {
+    [AppConfig, Properties, Exceptions] as SH
+  }
+  database "H2 file DB\n./data/evalstudio" as DB
+}
+cloud "Ollama :11434" as OL
+node "python3 process" as PY
+actor Browser
+Browser --> C : HTTP (HTML + JSON)
+C --> F
+F --> DS
+F --> RS
+F --> RV
+F --> AN
+F --> EX
+F --> PR
+RS --> RE
+RE --> P
+P --> PR
+P --> DS
+PR --> OL : REST
+P --> PY : subprocess
+RV --> RS
+AN ..> DB
+DS ..> DB
+RS ..> DB
+RV ..> DB
+P ..> AL : Spring events
+RV ..> AL : Spring events
+DS ..> AL : Spring events
+@enduml

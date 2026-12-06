@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' | EvalStudio'">EvalStudio</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<header th:fragment="nav" class="topbar">
+    <div class="brand">
+        <a th:href="@{/}">EvalStudio</a>
+        <span>LLM Evaluation and Benchmarking Platform</span>
+    </div>
+    <nav>
+        <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
+        <a th:href="@{/datasets}" th:classappend="${active == 'datasets'} ? 'active'">Datasets</a>
+        <a th:href="@{/runs/new}" th:classappend="${active == 'new-run'} ? 'active'">New run</a>
+        <a th:href="@{/runs}" th:classappend="${active == 'runs'} ? 'active'">Runs</a>
+        <a th:href="@{/review}" th:classappend="${active == 'review'} ? 'active'">Review</a>
+    </nav>
+</header>
+
+<div th:fragment="flash">
+    <p class="flash" th:if="${message != null}" th:text="${message}">Message</p>
+</div>
+
+<footer th:fragment="footer" class="footer">
+    CS5800 Advanced Software Engineering &middot; EvalStudio (modular monolith) &middot; Anupama Singh
+</footer>
+
+<th:block th:fragment="scripts">
+    <script th:src="@{/webjars/chart.js/4.4.1/dist/chart.umd.js}"></script>
+    <script th:src="@{/js/app.js}"></script>
+</th:block>
+
+</body>
+</html>

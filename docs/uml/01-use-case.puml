@@ -1,0 +1,39 @@
+@startuml
+title EvalStudio - Use Case Diagram
+left to right direction
+skinparam packageStyle rectangle
+actor "AI Engineer /\nResearcher" as User
+actor "Human Reviewer" as Reviewer
+actor "Ollama (local LLM)" as Ollama <<system>>
+actor "Python 3" as Python <<system>>
+User <|-- Reviewer
+rectangle EvalStudio {
+  usecase "UC1 Upload dataset" as UC1
+  usecase "UC2 Browse dataset" as UC2
+  usecase "UC3 Configure and start run" as UC3
+  usecase "UC4 Monitor / cancel run" as UC4
+  usecase "UC5 Analyze results" as UC5
+  usecase "UC6 Compare models" as UC6
+  usecase "UC7 Review flagged answers\n(with undo)" as UC7
+  usecase "UC8 Export report" as UC8
+  usecase "UC9 Check model status" as UC9
+  usecase "Validate rows" as V
+  usecase "Generate answers" as G
+  usecase "Execute code tests" as X
+}
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC8
+User --> UC9
+Reviewer --> UC7
+UC1 ..> V : <<include>>
+UC3 ..> G : <<include>>
+G ..> X : <<extend>>\n[CODE_PYTHON]
+G --> Ollama
+X --> Python
+UC9 --> Ollama
+@enduml

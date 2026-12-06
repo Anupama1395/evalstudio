@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Answer ' + ${r.question.externalId})}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div class="page-head">
+        <div>
+            <h1><span th:text="${r.question.externalId}"></span> &middot; <span th:text="${r.modelName}"></span></h1>
+            <p class="subtitle">Run: <a th:href="@{/runs/{id}(id=${r.run.id})}" th:text="${r.run.name}"></a></p>
+        </div>
+        <span class="badge" th:classappend="'badge-' + ${r.finalVerdict}" th:text="${r.finalVerdict.label}" style="font-size:16px"></span>
+    </div>
+    <div th:replace="~{fragments :: flash}"></div>
+
+    <div class="grid-2">
+        <section class="panel">
+            <h2>Question</h2>
+            <p><span class="badge badge-type" th:text="${r.question.type.label}"></span>
+               <span class="note" th:text="${r.question.category}"></span></p>
+            <div class="text-block" th:text="${r.question.prompt}"></div>
+            <ol type="A" th:if="${!r.question.choiceList.isEmpty()}"><li th:each="c : ${r.question.choiceList}" th:text="${c}"></li></ol>
+            <h2 style="margin-top:18px">Expected</h2>
+            <div class="text-block" th:text="${r.question.referenceSummary}"></div>
+            <pre th:if="${r.question.testCode != null}" th:text="${r.question.testCode}"></pre>
+        </section>
+
+        <section class="panel">
+            <h2>Model answer</h2>
+            <p class="error" th:if="${r.errorMessage != null}" th:text="${r.errorMessage}"></p>
+            <pre th:text="${r.responseText}"></pre>
+            <dl class="kv">
+                <dt>Extracted answer</dt><dd th:text="${r.extractedAnswer != null ? #strings.abbreviate(r.extractedAnswer, 200) : '-'}"></dd>
+                <dt>Exact match</dt><dd th:text="${#numbers.formatDecimal(r.exactMatch * 100,1,0)} + '%'"></dd>
+                <dt>Similarity</dt><dd th:text="${#numbers.formatDecimal(r.similarity * 100,1,0)} + '%'"></dd>
+                <dt>Overall score</dt><dd th:text="${#numbers.formatDecimal(r.overallScore * 100,1,0)} + '%'"></dd>
+                <dt>Latency</dt><dd th:text="${r.latencyMs} + ' ms'"></dd>
+                <dt>Automatic verdict</dt><dd th:text="${r.autoVerdict.label}"></dd>
+                <dt>Final verdict</dt><dd th:text="${r.finalVerdict.label}"></dd>
+                <dt>Reviewer note</dt><dd th:text="${r.reviewNote != null ? r.reviewNote : '-'}"></dd>
+            </dl>
+            <h2 style="margin-top:18px" th:if="${r.executionOutput != null}">Execution output</h2>
+            <pre th:if="${r.executionOutput != null}" th:text="${r.executionOutput}"></pre>
+        </section>
+    </div>
+
+    <section class="panel">
+        <h2>Human review</h2>
+        <form method="post" th:action="@{/review/{id}(id=${r.id})}" class="stack">
+            <input type="hidden" name="returnTo" th:value="@{/responses/{id}(id=${r.id})}">
+            <label for="note">Note (optional)</label>
+            <textarea id="note" name="note" placeholder="Why do you agree or disagree with the automatic verdict?"></textarea>
+            <div class="actions" style="margin-top:10px">
+                <button class="btn-pass" type="submit" name="verdict" value="PASS">Mark PASS</button>
+                <button class="btn-fail" type="submit" name="verdict" value="FAIL">Mark FAIL</button>
+                <button class="btn-secondary" type="submit" name="verdict" value="NEEDS_REVIEW">Send back to review</button>
+            </div>
+        </form>
+        <form method="post" th:action="@{/review/undo}" style="margin-top:10px">
+            <input type="hidden" name="returnTo" th:value="@{/responses/{id}(id=${r.id})}">
+            <button class="btn-secondary btn-small" type="submit">Undo last review action</button>
+        </form>
+
+        <h2 style="margin-top:20px">Decision history</h2>
+        <div th:if="${decisions.isEmpty()}" class="note">No human decisions yet.</div>
+        <table th:unless="${decisions.isEmpty()}">
+            <thead><tr><th>When</th><th>Change</th><th>Note</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${decisions}">
+                <td th:text="${#temporals.format(d.decidedAt, 'MMM d, HH:mm:ss')}"></td>
+                <td th:text="${d.previousVerdict.label} + ' → ' + ${d.newVerdict.label}"></td>
+                <td th:text="${d.note}"></td>
+                <td><span class="note" th:if="${d.undone}">undone</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

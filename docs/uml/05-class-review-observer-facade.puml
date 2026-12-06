@@ -1,0 +1,68 @@
+@startuml
+title review / activity / web - Command, Observer, Facade, Singleton
+interface ReviewCommand <<Command>> {
+  +execute()
+  +undo()
+  +description() : String
+}
+class SetVerdictCommand {
+  -responseId : Long
+  -verdict : Verdict
+  -applied : Applied
+}
+ReviewCommand <|.. SetVerdictCommand
+SetVerdictCommand <|-- MarkPassCommand
+SetVerdictCommand <|-- MarkFailCommand
+SetVerdictCommand <|-- ReopenCommand
+class ReviewLedger <<Receiver>> {
+  +apply(id, verdict, note) : Applied
+  +revert(id, applied)
+}
+SetVerdictCommand --> ReviewLedger
+class CommandHistory {
+  +push(cmd)
+  +pop() : Optional<ReviewCommand>
+}
+class ReviewService <<Invoker>> {
+  +decide(id, verdict, note)
+  +undoLast()
+}
+ReviewService --> CommandHistory
+ReviewService ..> ReviewCommand : creates
+class ApplicationEventPublisher <<Subject>>
+class RunProgressListener <<Observer>>
+class ActivityLogListener <<Observer>>
+ApplicationEventPublisher ..> RunProgressListener : ResponseEvaluatedEvent
+ApplicationEventPublisher ..> ActivityLogListener : RunFinishedEvent\nDatasetImportedEvent\nReviewDecidedEvent
+class EvalStudioFacade <<Facade>>
+EvalStudioFacade --> DatasetService
+EvalStudioFacade --> RunService
+EvalStudioFacade --> ReviewService
+EvalStudioFacade --> AnalyticsService
+EvalStudioFacade --> ExportService
+EvalStudioFacade --> ProviderRegistry
+class "Controllers (5)" as Controllers
+Controllers --> EvalStudioFacade
+enum AppConfig <<Singleton>> {
+  INSTANCE
+  +defaultOllamaUrl()
+  +defaultPassThreshold()
+}
+EvalStudioProperties ..> AppConfig : fallback defaults
+abstract class RowValidator <<Chain of Responsibility>> {
+  -next : RowValidator
+  +linkWith(next) : RowValidator
+  +validate(rows, problems) {final}
+  #{abstract} check(rows, problems) : boolean
+}
+RowValidator <|-- SizeLimitValidator
+RowValidator <|-- RequiredFieldsValidator
+RowValidator <|-- DuplicateIdValidator
+RowValidator <|-- QuestionTypeValidator
+RowValidator --> RowValidator : next
+abstract class ReportExporter <<Template Method>> {
+  +export(report) {final}
+}
+ReportExporter <|-- CsvExporter
+ReportExporter <|-- MarkdownExporter
+@enduml

@@ -1,0 +1,19 @@
+@startuml
+title Deployment - everything on one computer
+node "Developer laptop (macOS, M1)" {
+  node "JVM (Java 26)" {
+    artifact "EvalStudio.jar\n(Spring Boot, embedded Tomcat :8080)" as JAR
+  }
+  database "./data/evalstudio.mv.db\n(H2 file)" as DB
+  node "Ollama server :11434" as OL {
+    artifact "llama3.2:3b"
+    artifact "qwen2.5-coder:1.5b"
+  }
+  node "python3 (short-lived\nsubprocess per code answer)" as PY
+  node "Web browser" as BR
+}
+BR --> JAR : HTTP
+JAR --> DB : JDBC
+JAR --> OL : HTTP/JSON
+JAR --> PY : ProcessBuilder + timeout
+@enduml

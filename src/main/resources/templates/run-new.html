@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('New run')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <h1>Run an Evaluation</h1>
+    <p class="subtitle">Every selected model answers every selected question. Runs execute in the background.</p>
+    <p class="error" th:if="${error != null}" th:text="${error}"></p>
+
+    <section class="panel">
+        <form class="stack" method="post" th:action="@{/runs}">
+            <label for="datasetId">Dataset</label>
+            <select id="datasetId" name="datasetId" required>
+                <option th:each="d : ${datasets}" th:value="${d.id()}"
+                        th:text="${d.name()} + ' (' + ${d.questionCount()} + ' questions)'"
+                        th:selected="${d.id() == selectedDataset}"></option>
+            </select>
+
+            <label>Models</label>
+            <div th:each="p, s : ${providers}" class="check" th:classappend="${!p.available()} ? 'disabled'">
+                <input type="checkbox" name="models" th:id="'model-' + ${s.index}" th:value="${p.name()}"
+                       th:disabled="${!p.available()}" th:checked="${p.name() == 'mock'}">
+                <label th:for="'model-' + ${s.index}" style="margin:0;font-weight:600">
+                    <span th:text="${p.label()}"></span> <span class="note" th:text="'(' + ${p.kind()} + ')'"></span>
+                    <small th:text="${p.detail()}"></small>
+                </label>
+            </div>
+
+            <label for="sampleSize">Sample size (optional)</label>
+            <input id="sampleSize" type="number" name="sampleSize" min="1" placeholder="All questions">
+            <p class="note">A reproducible random sample (fixed seed). Small local models take a few seconds per answer.</p>
+
+            <label for="name">Run name (optional)</label>
+            <input id="name" type="text" name="name" placeholder="Defaults to dataset name and time">
+
+            <div class="check" style="margin-top:14px">
+                <input type="checkbox" id="useCache" name="useCache" value="true">
+                <label for="useCache" style="margin:0;font-weight:600">Reuse cached answers
+                    <small>If a model already answered the same prompt, reuse that answer (CachingProvider decorator).</small></label>
+            </div>
+
+            <p><button type="submit">Start evaluation</button></p>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

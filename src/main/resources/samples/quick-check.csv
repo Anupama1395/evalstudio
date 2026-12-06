@@ -1,0 +1,6 @@
+id,category,type,prompt,expected_answer,choices,test_code
+Q1,data-structures,SHORT_ANSWER,Which data structure follows LIFO? Answer in one word.,Stack,,
+Q2,algorithms,SHORT_ANSWER,What is the time complexity of binary search?,O(log n),,
+Q3,design-patterns,SHORT_ANSWER,Which design pattern restricts a class to one instance?,Singleton,,
+Q4,databases,SHORT_ANSWER,Which SQL keyword retrieves data?,SELECT,,
+Q5,web,SHORT_ANSWER,Which HTTP method typically retrieves a resource?,GET,,

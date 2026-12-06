@@ -1,25 +1,33 @@
 package com.example.demo.shared;
 
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Typed view of the "evalstudio.*" settings in application.properties.
- * Missing values fall back to the AppConfig singleton.
+ * Any value that is not set falls back to the AppConfig singleton.
  */
 @ConfigurationProperties(prefix = "evalstudio")
-public record EvalStudioProperties(Ollama ollama, Verdict verdict) {
+public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python, Boolean seedSamples) {
 
     public EvalStudioProperties {
-        ollama = ollama != null ? ollama : new Ollama(null, null, 0);
+        ollama = ollama != null ? ollama : new Ollama(null, null, 0, null, null, 0, 0);
         verdict = verdict != null ? verdict : new Verdict(0, 0);
+        python = python != null ? python : new Python(null, 0, 0);
+        seedSamples = seedSamples == null || seedSamples;
     }
 
-    public record Ollama(String baseUrl, String model, int timeoutSeconds) {
+    public record Ollama(String baseUrl, List<String> models, int timeoutSeconds,
+                         Double temperature, Integer seed, int maxTokens, int retryAttempts) {
         public Ollama {
             AppConfig d = AppConfig.INSTANCE;
             baseUrl = isBlank(baseUrl) ? d.defaultOllamaUrl() : baseUrl;
-            model = isBlank(model) ? d.defaultOllamaModel() : model;
+            models = models == null || models.isEmpty() ? d.defaultOllamaModels() : List.copyOf(models);
             timeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : d.defaultOllamaTimeoutSeconds();
+            temperature = temperature != null ? temperature : d.defaultTemperature();
+            seed = seed != null ? seed : d.defaultSeed();
+            maxTokens = maxTokens > 0 ? maxTokens : d.defaultMaxTokens();
+            retryAttempts = retryAttempts > 0 ? retryAttempts : d.defaultRetryAttempts();
         }
     }
 
@@ -31,9 +39,18 @@ public record EvalStudioProperties(Ollama ollama, Verdict verdict) {
         }
     }
 
+    public record Python(String command, int timeoutSeconds, int maxOutputChars) {
+        public Python {
+            AppConfig d = AppConfig.INSTANCE;
+            command = isBlank(command) ? d.defaultPythonCommand() : command;
+            timeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : d.defaultPythonTimeoutSeconds();
+            maxOutputChars = maxOutputChars > 0 ? maxOutputChars : d.defaultMaxOutputChars();
+        }
+    }
+
     /** Defaults only; used by unit tests that run without Spring. */
     public static EvalStudioProperties defaults() {
-        return new EvalStudioProperties(null, null);
+        return new EvalStudioProperties(null, null, null, null);
     }
 
     private static boolean isBlank(String s) {

@@ -1,0 +1,65 @@
+@startuml
+title evaluation module - Template Method, Strategy, Composite, Builder
+abstract class EvaluationPipeline <<Template Method>> {
+  +execute(run, questions) {final}
+  #{abstract} createProvider(model, useCache)
+  #{abstract} buildPrompt(q)
+  #{abstract} score(q, answer) : ScoreResult
+  #{abstract} record(...)
+  #isCancelled(runId) : boolean
+}
+class LlmEvaluationPipeline
+EvaluationPipeline <|-- LlmEvaluationPipeline
+interface QuestionScorer <<Strategy>> {
+  +supports() : QuestionType
+  +score(q, answer) : ScoreResult
+}
+class ShortAnswerScorer
+class MultipleChoiceScorer
+class CodeExecutionScorer
+QuestionScorer <|.. ShortAnswerScorer
+QuestionScorer <|.. MultipleChoiceScorer
+QuestionScorer <|.. CodeExecutionScorer
+class ScorerFactory {
+  +forType(type) : QuestionScorer
+}
+ScorerFactory o--> QuestionScorer
+interface ScoringStrategy <<Strategy>> {
+  +score(expected, actual) : double
+}
+class ExactMatch
+class ContainsMatch
+class TokenSimilarity
+class CompositeScore <<Composite>> {
+  -metrics : List<ScoringStrategy>
+  -weights : List<Double>
+  +weighted(Map) : CompositeScore
+}
+ScoringStrategy <|.. ExactMatch
+ScoringStrategy <|.. ContainsMatch
+ScoringStrategy <|.. TokenSimilarity
+ScoringStrategy <|.. CompositeScore
+CompositeScore o--> "1..*" ScoringStrategy
+ShortAnswerScorer --> CompositeScore
+CodeExecutionScorer --> PythonRunner
+class VerdictPolicy {
+  +decide(ScoreResult) : Verdict
+}
+LlmEvaluationPipeline --> ScorerFactory
+LlmEvaluationPipeline --> VerdictPolicy
+LlmEvaluationPipeline --> ModelResponseRepository
+class RunRequest <<Builder>> {
+  +builder() : Builder
+}
+class RunService {
+  +startRun(RunRequest) : EvaluationRun
+  +cancel(id)
+}
+class RunExecutor {
+  -worker : ExecutorService
+  +submit(runId)
+}
+RunService ..> RunRequest
+RunService --> RunExecutor
+RunExecutor --> EvaluationPipeline
+@enduml

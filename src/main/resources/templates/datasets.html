@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Datasets')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <h1>Datasets</h1>
+    <p class="subtitle">Evaluation datasets are stored in the H2 database and reused across runs.</p>
+    <div th:replace="~{fragments :: flash}"></div>
+
+    <div class="grid-2">
+        <section class="panel">
+            <h2>Upload a dataset</h2>
+            <div class="error" th:if="${uploadError != null}">
+                <strong th:text="${uploadError}">Problems</strong>. Nothing was saved.
+                <ul><li th:each="p : ${problems}" th:text="${p}"></li></ul>
+            </div>
+            <form class="stack" method="post" th:action="@{/datasets/upload}" enctype="multipart/form-data">
+                <label for="file">File (.csv, .json or .jsonl)</label>
+                <input id="file" type="file" name="file" accept=".csv,.json,.jsonl" required>
+                <label for="name">Name (optional)</label>
+                <input id="name" type="text" name="name" placeholder="Defaults to the file name">
+                <label for="description">Description (optional)</label>
+                <textarea id="description" name="description"></textarea>
+                <p><button type="submit">Upload and validate</button></p>
+            </form>
+        </section>
+
+        <section class="panel">
+            <h2>File format</h2>
+            <p>CSV header (one question per row):</p>
+            <pre>id,category,type,prompt,expected_answer,choices,test_code</pre>
+            <ul>
+                <li><strong>SHORT_ANSWER</strong>: needs <code>expected_answer</code>.</li>
+                <li><strong>MULTIPLE_CHOICE</strong>: <code>choices</code> separated by <code>|</code>,
+                    <code>expected_answer</code> is a letter (A, B, C...).</li>
+                <li><strong>CODE_PYTHON</strong>: <code>test_code</code> with <code>assert</code> statements.
+                    Use JSON or JSONL for code, because code spans several lines.</li>
+            </ul>
+            <p>Sample files:
+                <a th:href="@{/datasets/samples/quick-check.csv}">quick-check.csv</a>,
+                <a th:href="@{/datasets/samples/cs-fundamentals.csv}">cs-fundamentals.csv</a>,
+                <a th:href="@{/datasets/samples/python-coding.jsonl}">python-coding.jsonl</a></p>
+        </section>
+    </div>
+
+    <section class="panel">
+        <h2>All datasets</h2>
+        <div th:if="${datasets.isEmpty()}" class="empty">No datasets yet.</div>
+        <table th:unless="${datasets.isEmpty()}">
+            <thead><tr><th>Name</th><th class="num">Questions</th><th>Source file</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${datasets}">
+                <td><a th:href="@{/datasets/{id}(id=${d.id()})}" th:text="${d.name()}"></a>
+                    <div class="note" th:if="${d.description() != null}" th:text="${d.description()}"></div></td>
+                <td class="num" th:text="${d.questionCount()}"></td>
+                <td th:text="${d.sourceFileName()}"></td>
+                <td th:text="${#temporals.format(d.createdAt(), 'MMM d, HH:mm')}"></td>
+                <td><a class="btn btn-small" th:href="@{/runs/new(datasetId=${d.id()})}">Evaluate</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

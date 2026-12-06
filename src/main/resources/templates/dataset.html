@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${dataset.name})}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div class="page-head">
+        <div>
+            <h1 th:text="${dataset.name}">Dataset</h1>
+            <p class="subtitle">
+                <span th:text="${dataset.questions.size()}">0</span> questions
+                &middot; from <span th:text="${dataset.sourceFileName}"></span>
+                <span th:if="${dataset.description != null}" th:text="' · ' + ${dataset.description}"></span>
+            </p>
+        </div>
+        <a class="btn" th:href="@{/runs/new(datasetId=${dataset.id})}">Evaluate this dataset</a>
+    </div>
+    <div th:replace="~{fragments :: flash}"></div>
+
+    <section class="panel">
+        <form class="inline-form" method="get" th:action="@{/datasets/{id}(id=${dataset.id})}">
+            <div><label for="category">Category</label>
+                <select id="category" name="category">
+                    <option value="">All</option>
+                    <option th:each="c : ${categories}" th:value="${c}" th:text="${c}" th:selected="${c == selectedCategory}"></option>
+                </select></div>
+            <div><label for="type">Type</label>
+                <select id="type" name="type">
+                    <option value="">All</option>
+                    <option th:each="t : ${types}" th:value="${t}" th:text="${t.label}" th:selected="${t == selectedType}"></option>
+                </select></div>
+            <button type="submit">Filter</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Questions (<span th:text="${questions.size()}">0</span>)</h2>
+        <table>
+            <thead><tr><th>ID</th><th>Category</th><th>Type</th><th>Prompt</th><th>Reference</th></tr></thead>
+            <tbody>
+            <tr th:each="q : ${questions}">
+                <td th:text="${q.externalId}"></td>
+                <td th:text="${q.category}"></td>
+                <td><span class="badge badge-type" th:text="${q.type.label}"></span></td>
+                <td>
+                    <span th:text="${q.prompt}"></span>
+                    <ol type="A" th:if="${!q.choiceList.isEmpty()}"><li th:each="c : ${q.choiceList}" th:text="${c}"></li></ol>
+                </td>
+                <td>
+                    <span th:text="${q.referenceSummary}"></span>
+                    <details th:if="${q.testCode != null}"><summary>Show tests</summary><pre th:text="${q.testCode}"></pre></details>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

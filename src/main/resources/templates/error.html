@@ -1,9 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title>EvalStudio - Error</title></head>
-<body style="font-family: Arial, sans-serif; margin: 40px;">
-<h1>EvalStudio</h1>
-<p th:text="${message != null ? message : 'Unexpected error'}">Unexpected error</p>
-<p><a href="/">Back to dashboard</a></p>
+<head th:replace="~{fragments :: head('Error')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <section class="panel">
+        <h1 th:text="${title != null ? title : 'Error'}">Error</h1>
+        <p class="error" th:text="${message != null ? message : 'Unexpected error'}">Unexpected error</p>
+        <p><a class="btn" th:href="@{/}">Back to dashboard</a></p>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

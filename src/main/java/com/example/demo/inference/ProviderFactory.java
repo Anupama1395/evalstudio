@@ -1,8 +1,13 @@
 package com.example.demo.inference;
 
+import java.util.Map;
+
 /**
  * Design pattern: Factory Method.
- * Each concrete factory decides which LLMProvider class to instantiate.
+ *
+ * createProvider() is the factory method. Each subclass decides which concrete
+ * LLMProvider to build and how to configure it; callers only see ProviderFactory.
+ * Adding a new vendor means adding a new subclass, not editing existing code.
  */
 public abstract class ProviderFactory {
 
@@ -16,17 +21,19 @@ public abstract class ProviderFactory {
     }
 
     public static class OllamaFactory extends ProviderFactory {
-        private final String baseUrl;
+        private final OllamaClient client;
         private final String model;
+        private final Map<String, Object> options;
 
-        public OllamaFactory(String baseUrl, String model) {
-            this.baseUrl = baseUrl;
+        public OllamaFactory(OllamaClient client, String model, Map<String, Object> options) {
+            this.client = client;
             this.model = model;
+            this.options = options;
         }
 
         @Override
         public LLMProvider createProvider() {
-            return new OllamaAdapter(OllamaClient.create(baseUrl, model));
+            return new OllamaAdapter(client, model, options);
         }
     }
 }

@@ -1,0 +1,35 @@
+@startuml
+title Activity - Evaluation pipeline (one run)
+start
+:Load run and selected questions;
+:Mark run RUNNING;
+repeat :Next model;
+  :Create provider via Factory Method\nand wrap in decorators;
+  repeat :Next question;
+    if (Cancel requested?) then (yes)
+      :Mark run CANCELLED;
+      stop
+    endif
+    :Build type-specific prompt;
+    :Call model and time it;
+    if (Call failed after retries?) then (yes)
+      :ScoreResult = provider error\n(needs review);
+    else (no)
+      switch (Question type)
+      case (SHORT_ANSWER)
+        :Composite score\n(exact 40%, contains 40%, tokens 20%);
+      case (MULTIPLE_CHOICE)
+        :Extract option letter;
+      case (CODE_PYTHON)
+        :Extract code, run with asserts\nin python3 subprocess (timeout);
+      endswitch
+    endif
+    :VerdictPolicy -> PASS / FAIL / NEEDS_REVIEW;
+    :Save ModelResponse;
+    :Publish ResponseEvaluatedEvent\n(progress +1);
+  repeat while (more questions?) is (yes)
+repeat while (more models?) is (yes)
+:Mark run COMPLETED;
+:Publish RunFinishedEvent (activity log);
+stop
+@enduml

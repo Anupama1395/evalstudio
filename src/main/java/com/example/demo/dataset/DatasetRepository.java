@@ -1,28 +1,18 @@
 package com.example.demo.dataset;
 
 import java.util.List;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
-@Repository
-public class DatasetRepository {
+public interface DatasetRepository extends JpaRepository<Dataset, Long> {
 
-    public List<EvaluationCase> findAll() {
-        return List.of(
-            new EvaluationCase("Q1",
-                "Which data structure follows LIFO? Answer in one word.",
-                "Stack"),
-            new EvaluationCase("Q2",
-                "What is the time complexity of binary search?",
-                "O(log n)"),
-            new EvaluationCase("Q3",
-                "Which design pattern restricts a class to one instance?",
-                "Singleton"),
-            new EvaluationCase("Q4",
-                "Which SQL keyword retrieves data?",
-                "SELECT"),
-            new EvaluationCase("Q5",
-                "Which HTTP method typically retrieves a resource?",
-                "GET")
-        );
-    }
+    boolean existsByName(String name);
+
+    @Query("""
+        select new com.example.demo.dataset.DatasetOverview(
+            d.id, d.name, d.description, d.sourceFileName, d.createdAt, size(d.questions))
+        from Dataset d
+        order by d.createdAt desc, d.id desc
+        """)
+    List<DatasetOverview> findOverviews();
 }

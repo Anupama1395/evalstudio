@@ -1,0 +1,31 @@
+@startuml
+title Sequence - Review a flagged answer, then undo (Command)
+autonumber
+actor Reviewer
+participant ReviewController
+participant EvalStudioFacade
+participant "ReviewService\n(Invoker)" as RS
+participant "MarkPassCommand" as Cmd
+participant "ReviewLedger\n(Receiver)" as L
+participant CommandHistory
+database H2
+Reviewer -> ReviewController : POST /review/{id} verdict=PASS
+ReviewController -> EvalStudioFacade : decide(id, PASS, note)
+EvalStudioFacade -> RS : decide(...)
+RS -> Cmd ** : new MarkPassCommand(ledger, id, note)
+RS -> Cmd : execute()
+Cmd -> L : apply(id, PASS, note)
+L -> H2 : finalVerdict=PASS, save ReviewDecision
+L --> Cmd : Applied(previous=NEEDS_REVIEW)
+RS -> CommandHistory : push(cmd)
+RS -> RS : publish ReviewDecidedEvent
+ReviewController --> Reviewer : redirect + "Marked response as PASS"
+== Undo ==
+Reviewer -> ReviewController : POST /review/undo
+ReviewController -> RS : undoLast()
+RS -> CommandHistory : pop()
+RS -> Cmd : undo()
+Cmd -> L : revert(id, applied)
+L -> H2 : finalVerdict=NEEDS_REVIEW, decision.undone=true
+ReviewController --> Reviewer : "Undid: Marked response as PASS"
+@enduml

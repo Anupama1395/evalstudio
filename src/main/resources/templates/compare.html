@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Compare models')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div class="page-head">
+        <div>
+            <h1>Compare models</h1>
+            <p class="subtitle">Run: <a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}"></a></p>
+        </div>
+    </div>
+
+    <section class="panel">
+        <h2>Leaderboard for this run</h2>
+        <p th:if="${summary.best() != null}">Best model: <strong th:text="${summary.best().model()}"></strong>
+            with a pass rate of <strong th:text="${#numbers.formatDecimal(summary.best().passRate(),1,1)} + '%'"></strong>.</p>
+        <table>
+            <thead><tr><th>Rank</th><th>Model</th><th class="num">Pass rate</th><th class="num">Avg score</th>
+                <th class="num">Avg latency</th><th class="num">Needs review</th></tr></thead>
+            <tbody>
+            <tr th:each="m, s : ${summary.models()}">
+                <td th:text="${s.count}"></td>
+                <td th:text="${m.model()}"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(m.passRate(),1,1)} + '%'"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(m.averageScore(),1,1)} + '%'"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(m.averageLatencyMs(),1,0)} + ' ms'"></td>
+                <td class="num" th:text="${m.needsReview()}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>Pass rate by category</h2>
+        <table>
+            <thead><tr><th>Category</th><th class="num" th:each="m : ${summary.models()}" th:text="${m.model()}"></th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${summary.categories()}">
+                <td th:text="${c}"></td>
+                <td class="num" th:each="m : ${summary.models()}"
+                    th:text="${#numbers.formatDecimal(summary.categoryPassRate().get(m.model()).get(c),1,0)} + '%'"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>Where the models disagree (<span th:text="${disagreements.size()}">0</span>)</h2>
+        <p class="note" th:if="${run.modelNames.size() < 2}">Select two or more models in a run to see disagreements.</p>
+        <div th:if="${disagreements.isEmpty() and run.modelNames.size() > 1}" class="empty">All models agreed on every question.</div>
+        <table th:unless="${disagreements.isEmpty()}">
+            <thead><tr><th>Question</th><th>Expected</th><th th:each="m : ${run.modelNames}" th:text="${m}"></th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${disagreements}">
+                <td><strong th:text="${d.question().externalId}"></strong> <span th:text="${#strings.abbreviate(d.question().prompt, 80)}"></span></td>
+                <td th:text="${#strings.abbreviate(d.question().referenceSummary, 40)}"></td>
+                <td th:each="m : ${run.modelNames}">
+                    <th:block th:with="resp=${d.byModel().get(m)}">
+                        <th:block th:if="${resp != null}">
+                            <span class="badge" th:classappend="'badge-' + ${resp.finalVerdict}" th:text="${resp.finalVerdict.label}"></span>
+                            <div><a th:href="@{/responses/{id}(id=${resp.id})}" th:text="${#strings.abbreviate(resp.responseText, 70)}"></a></div>
+                        </th:block>
+                    </th:block>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

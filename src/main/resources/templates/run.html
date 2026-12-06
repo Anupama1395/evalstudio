@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${run.name})}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div class="page-head">
+        <div>
+            <h1 th:text="${run.name}">Run</h1>
+            <p class="subtitle">
+                <span class="badge" th:classappend="'badge-' + ${run.status}" th:text="${run.status}"></span>
+                &middot; Dataset: <span th:text="${datasetName}"></span>
+                &middot; <span th:text="${run.questionIds.size()}"></span> questions
+                &middot; Duration: <span th:text="${run.durationText}"></span>
+                <span th:if="${run.useCache}"> &middot; cache on</span>
+            </p>
+        </div>
+        <div class="actions">
+            <a class="btn btn-secondary" th:href="@{/runs/{id}/compare(id=${run.id})}">Compare models</a>
+            <a class="btn btn-secondary" th:href="@{/review(runId=${run.id})}">Review flagged
+                (<span th:text="${summary.needsReview()}">0</span>)</a>
+            <a class="btn btn-secondary" th:href="@{/runs/{id}/export.csv(id=${run.id})}">Export CSV</a>
+            <a class="btn btn-secondary" th:href="@{/runs/{id}/export.md(id=${run.id})}">Export report</a>
+        </div>
+    </div>
+    <div th:replace="~{fragments :: flash}"></div>
+    <p class="error" th:if="${run.errorMessage != null}" th:text="${run.errorMessage}"></p>
+
+    <section class="panel" id="progress" th:attr="data-run-id=${run.id},data-finished=${run.status.finished}">
+        <h2>Progress</h2>
+        <div class="progress"><div class="progress-bar" id="progress-bar" th:style="'width:' + ${run.progressPercent} + '%'"></div></div>
+        <p id="progress-text" th:text="${run.status} + ': ' + ${run.completedTasks} + ' of ' + ${run.totalTasks} + ' answers (' + ${run.progressPercent} + '%)'"></p>
+        <form th:unless="${run.status.finished}" method="post" th:action="@{/runs/{id}/cancel(id=${run.id})}">
+            <button class="btn-danger" type="submit">Cancel run</button>
+        </form>
+    </section>
+
+    <section class="panel" th:unless="${summary.models().isEmpty()}">
+        <h2>Results by model</h2>
+        <table>
+            <thead><tr><th>Model</th><th class="num">Answers</th><th class="num">Pass rate</th><th class="num">Passed</th>
+                <th class="num">Failed</th><th class="num">Needs review</th><th class="num">Errors</th>
+                <th class="num">Avg score</th><th class="num">Avg latency</th></tr></thead>
+            <tbody>
+            <tr th:each="m : ${summary.models()}">
+                <td th:text="${m.model()}"></td>
+                <td class="num" th:text="${m.total()}"></td>
+                <td class="num"><strong th:text="${#numbers.formatDecimal(m.passRate(),1,1)} + '%'"></strong></td>
+                <td class="num pass" th:text="${m.passed()}"></td>
+                <td class="num fail" th:text="${m.failed()}"></td>
+                <td class="num" th:text="${m.needsReview()}"></td>
+                <td class="num" th:text="${m.errors()}"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(m.averageScore(),1,1)} + '%'"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(m.averageLatencyMs(),1,0)} + ' ms'"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="note" th:if="${run.modelNames.contains('mock')}">The mock model gives simulated answers, not real LLM results.</p>
+    </section>
+
+    <div class="grid-3" id="run-charts" th:if="${run.status.finished and !summary.models().isEmpty()}" th:attr="data-run-id=${run.id}">
+        <section class="panel"><h2>Pass rate by model</h2><div class="chart-box"><canvas id="chart-pass"></canvas></div></section>
+        <section class="panel"><h2>Pass rate by category</h2><div class="chart-box"><canvas id="chart-category"></canvas></div></section>
+        <section class="panel"><h2>Average latency</h2><div class="chart-box"><canvas id="chart-latency"></canvas></div></section>
+    </div>
+
+    <section class="panel">
+        <h2>Answers (<span th:text="${responses.size()}">0</span> of <span th:text="${totalResponses}">0</span>)</h2>
+        <form class="inline-form" method="get" th:action="@{/runs/{id}(id=${run.id})}" style="margin-bottom:14px">
+            <div><label for="model">Model</label>
+                <select id="model" name="model"><option value="">All</option>
+                    <option th:each="m : ${run.modelNames}" th:value="${m}" th:text="${m}" th:selected="${m == modelFilter}"></option>
+                </select></div>
+            <div><label for="verdict">Verdict</label>
+                <select id="verdict" name="verdict"><option value="">All</option>
+                    <option th:each="v : ${verdicts}" th:value="${v}" th:text="${v.label}" th:selected="${v == verdictFilter}"></option>
+                </select></div>
+            <div><label for="category">Category</label>
+                <select id="category" name="category"><option value="">All</option>
+                    <option th:each="c : ${summary.categories()}" th:value="${c}" th:text="${c}" th:selected="${c == categoryFilter}"></option>
+                </select></div>
+            <button type="submit">Filter</button>
+        </form>
+        <table>
+            <thead><tr><th>ID</th><th>Category</th><th>Model</th><th>Prompt</th><th>Expected</th><th>Model Response</th>
+                <th class="num">Score</th><th class="num">Latency</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="r : ${responses}">
+                <td><a th:href="@{/responses/{id}(id=${r.id})}" th:text="${r.question.externalId}"></a></td>
+                <td th:text="${r.question.category}"></td>
+                <td th:text="${r.modelName}"></td>
+                <td th:text="${#strings.abbreviate(r.question.prompt, 90)}"></td>
+                <td th:text="${#strings.abbreviate(r.question.referenceSummary, 40)}"></td>
+                <td th:text="${r.errorMessage != null ? 'ERROR: ' + r.errorMessage : #strings.abbreviate(r.responseText, 110)}"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(r.overallScore * 100,1,0)} + '%'"></td>
+                <td class="num" th:text="${r.latencyMs} + ' ms'"></td>
+                <td><span class="badge" th:classappend="'badge-' + ${r.finalVerdict}" th:text="${r.finalVerdict.label}"></span>
+                    <span class="reviewed" th:if="${r.reviewed}">reviewed</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
+</body>
+</html>

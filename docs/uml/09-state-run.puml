@@ -1,0 +1,14 @@
+@startuml
+title State - EvaluationRun.status
+[*] --> QUEUED : startRun()
+QUEUED --> RUNNING : executor picks it up
+QUEUED --> CANCELLED : cancel before start
+RUNNING --> COMPLETED : all answers scored
+RUNNING --> CANCELLED : cancel requested
+RUNNING --> FAILED : unexpected error
+QUEUED --> FAILED : app restarted
+RUNNING --> FAILED : app restarted
+COMPLETED --> [*]
+CANCELLED --> [*]
+FAILED --> [*]
+@enduml

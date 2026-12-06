@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Runs')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div class="page-head">
+        <div><h1>Evaluation runs</h1><p class="subtitle">Every run is stored with all answers, scores and verdicts.</p></div>
+        <a class="btn" th:href="@{/runs/new}">New run</a>
+    </div>
+    <section class="panel">
+        <div th:if="${runs.isEmpty()}" class="empty">No runs yet.</div>
+        <table th:unless="${runs.isEmpty()}">
+            <thead><tr><th>#</th><th>Run</th><th>Dataset</th><th>Models</th><th class="num">Questions</th>
+                <th>Status</th><th>Progress</th><th>Created</th></tr></thead>
+            <tbody>
+            <tr th:each="run : ${runs}">
+                <td th:text="${run.id}"></td>
+                <td><a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}"></a></td>
+                <td th:text="${run.dataset.name}"></td>
+                <td><div th:each="m : ${run.modelNames}" th:text="${m}"></div></td>
+                <td class="num" th:text="${run.questionIds.size()}"></td>
+                <td><span class="badge" th:classappend="'badge-' + ${run.status}" th:text="${run.status}"></span></td>
+                <td th:text="${run.completedTasks} + ' / ' + ${run.totalTasks}"></td>
+                <td th:text="${#temporals.format(run.createdAt, 'MMM d, HH:mm')}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>
