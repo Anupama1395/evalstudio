@@ -1,0 +1,182 @@
+# EvalStudio: Refactoring Summary
+
+There were two refactoring passes, and both are tagged in Git so the before and after can be checked:
+
+| Pass | Diff to inspect | Applied to |
+|---|---|---|
+| Pass 1 | `git diff v1-generated v2-refactored` | The AI-generated prototype |
+| Pass 2 | `git diff v3-features v4-refactored` | The new feature code |
+
+Rule for both passes: change the structure, not the behavior. All tests passed before and after
+each step: 12 tests in pass 1, 83 in pass 2.
+
+## Short summary
+
+| # | Before | After | Benefit |
+|---|---|---|---|
+| R1 | Packages by technical layer | Packages by feature module | Real modular monolith with clear boundaries |
+| R2 | Controller calculates metrics | `RunSummary` / `AnalyticsService` | Thin controller; metrics unit-testable |
+| R3 | `switch` on provider name | `ProviderRegistry` + factories | Open/Closed: add models without editing code |
+| R4 | Adapter does `new OllamaClient()` | Client injected through the constructor | Adapter testable with a fake server |
+| R5 | URL hardcoded in `AppConfig` | `application.properties` + Singleton defaults | Configure without recompiling |
+| R6 | `catch (RuntimeException)` hides errors | Specific exceptions + `@ControllerAdvice` | Real messages; one place for errors |
+| R7 | Dataset hardcoded in Java | JPA entities + seeded sample files | Real persistence and uploads |
+| R8 | "Failure" means `exactMatch == 0` | `Verdict` enum + `VerdictPolicy` | Explicit, configurable rules; enables review |
+| P2-1 | Filtering logic in `RunController` | `ResponseFilter` record | Controller only coordinates; filter tested |
+| P2-2 | Download header code duplicated | `Downloads.attachment(...)` | One implementation (DRY) |
+| P2-3 | Magic number `500` for retry backoff | Property + Singleton default | Tunable; no hidden constants |
+| P2-4 | Invoker `switch` creates commands | `SetVerdictCommand.forVerdict` | Invoker depends only on the Command interface |
+
+---
+
+## Pass 1: on the generated prototype
+
+### R1. Packages by layer → packages by feature
+**Before:** `controller/`, `service/`, `repository/`, `model/`, `llm/`, `metrics/`, `config/`.
+Adding one feature meant touching almost every package, and nothing stopped any class from using any other.
+
+**After:** `shared/`, `dataset/`, `inference/`, `evaluation/` (+ `scoring/`), `analytics/`, `web/`.
+Later, `review/`, `export/` and `activity/` were added the same way.
+
+**Benefit:** each module groups everything about one feature, exposes one service, and can be
+understood on its own. This is what makes the application a *modular* monolith.
+
+### R2. Extract Class: metrics out of the controller
+**Before** (`EvaluationController.evaluate`):
+```java
+double accuracy = results.stream().mapToDouble(EvaluationResult::exactMatch).average().orElse(0) * 100;
+double overall  = results.stream().mapToDouble(EvaluationResult::overallScore).average().orElse(0) * 100;
+double latency  = results.stream().mapToLong(EvaluationResult::latencyMs).average().orElse(0);
+long failures   = results.stream().filter(r -> r.exactMatch() == 0).count();
+model.addAttribute("accuracy", accuracy); ... // four more attributes
+```
+**After:** `model.addAttribute("summary", RunSummary.from(results));`. In the final version,
+`AnalyticsService.summarize(...)` returns a `RunSummary` with one `ModelSummary` per model.
+
+**Benefit:** the controller only handles HTTP. The calculation is a pure function with its own
+unit tests (`AnalyticsServiceTest`), and the same numbers feed the page, the JSON API and the exports.
+
+### R3. Replace Conditional with Polymorphism: provider selection
+**Before** (`EvaluationService.createProvider`):
+```java
+ProviderFactory factory = switch (name) {
+    case "mock" -> new ProviderFactory.MockFactory();
+    case "ollama" -> new ProviderFactory.OllamaFactory();
+    default -> throw new IllegalArgumentException("Unsupported model provider");
+};
+```
+**After:** `ProviderRegistry` (a Spring bean) resolves names (including the `ollama` alias and
+any `ollama:<model>`), chooses the factory, and adds decorators. The pipeline calls
+`providers.create(model, useCache)`.
+
+**Benefit:** new models need no code change (they are configured or discovered from Ollama).
+The registry also answers "which models are available?" for the UI.
+
+### R4. Dependency injection for the Adapter
+**Before:**
+```java
+public class OllamaAdapter implements LLMProvider {
+    private final OllamaClient client = new OllamaClient();   // hidden dependency
+```
+**After:**
+```java
+public OllamaAdapter(OllamaClient client, String model, Map<String, Object> options) { ... }
+```
+`OllamaClient` is a Spring bean with connect and read timeouts.
+
+**Benefit:** the adapter can be tested against a fake HTTP server (`OllamaAdapterTest`), and one
+model setting no longer means one hardcoded client.
+
+### R5. Externalize configuration
+**Before:** `AppConfig.ollamaUrl()` returned `"http://localhost:11434"`, and the model came from an environment variable.
+
+**After:** `application.properties` (`evalstudio.ollama.*`, `evalstudio.verdict.*`,
+`evalstudio.python.*`) is bound to the typed record `EvalStudioProperties`. `AppConfig` is still
+the Singleton, but now it only holds fallback defaults.
+
+**Benefit:** behavior changes without recompiling, and tests override settings in
+`src/test/resources/application.properties` (for example an unreachable Ollama port).
+
+### R6. Replace generic catch with specific exceptions
+**Before:**
+```java
+} catch (RuntimeException e) {
+    model.addAttribute("error", "Evaluation failed. Check the provider and model setup.");
+}
+```
+Every bug, including a `NullPointerException`, was hidden behind the same message.
+
+**After:**
+- `EvalStudioException`, with subclasses `UnsupportedProviderException`,
+  `ProviderUnavailableException`, `NotFoundException` and `InvalidDatasetException`.
+- Controllers catch only expected errors and show the real message
+  ("Evaluation failed: Unsupported model provider: invalid").
+- `GlobalExceptionHandler` (`@ControllerAdvice`) maps the rest to 400, 404 or 500 pages and logs them.
+
+**Benefit:** users see useful messages, bugs are no longer hidden, and error handling lives in one place.
+
+### R7. Replace hardcoded data with persistence
+**Before:** `DatasetRepository.findAll()` returned five `new EvaluationCase(...)` objects.
+
+**After:** JPA entities (`Dataset`, `Question`, `EvaluationRun`, `ModelResponse`, `ReviewDecision`,
+`ActivityEntry`) on an H2 file database. Sample datasets are files in
+`src/main/resources/samples/`, loaded through the same import path as user uploads.
+
+**Benefit:** real datasets, saved results and history; the samples are also validated by the real code.
+
+### R8. Make verdicts explicit
+**Before:** PASS/FAIL was computed in the template as `r.exactMatch() == 1`.
+
+**After:** a `Verdict` enum (PASS, FAIL, NEEDS_REVIEW) and a `VerdictPolicy` with thresholds
+from configuration. Later, `ModelResponse` stored both `autoVerdict` and `finalVerdict`.
+
+**Benefit:** the rules are visible and testable. The NEEDS_REVIEW state made the human review feature possible.
+
+---
+
+## Pass 2: on the feature code
+
+### P2-1. Extract `ResponseFilter` from `RunController`
+**Before:**
+```java
+List<ModelResponse> shown = all.stream()
+    .filter(r -> modelFilter == null || modelFilter.isBlank() || r.getModelName().equals(modelFilter))
+    .filter(r -> verdictFilter == null || r.getFinalVerdict() == verdictFilter)
+    .filter(r -> categoryFilter == null || categoryFilter.isBlank()
+        || r.getQuestion().getCategory().equals(categoryFilter))
+    .toList();
+```
+**After:** `new ResponseFilter(modelFilter, verdictFilter, categoryFilter).apply(all)`. The
+record has its own test (`ResponseFilterTest`).
+
+**Benefit:** the same smell as R2 had returned in new code. Fixing it keeps controllers thin.
+
+### P2-2. Extract `Downloads` helper
+**Before:** `RunController.export` and `DatasetController.sample` each built
+`ResponseEntity` + `Content-Disposition` + content type by hand.
+
+**After:** `Downloads.attachment(fileName, contentType, bytes)`, which also encodes non-ASCII
+file names correctly.
+
+**Benefit:** one implementation; a fix to download headers is made once.
+
+### P2-3. Replace magic number with configuration
+**Before:** `new RetryingProvider(provider, settings.retryAttempts(), 500)`.
+
+**After:** `evalstudio.ollama.retry-backoff-millis` with a default in `AppConfig`.
+
+**Benefit:** no hidden constants; slow machines can increase the backoff.
+
+### P2-4. Move command creation out of the invoker
+**Before:** `ReviewService.decide` had a `switch` that created `MarkPassCommand`, `MarkFailCommand` or `ReopenCommand`.
+
+**After:** `ReviewCommand command = SetVerdictCommand.forVerdict(ledger, responseId, verdict, note);`
+
+**Benefit:** the invoker only knows the `ReviewCommand` interface, which matches the intent of
+the Command pattern. Adding a command type changes one factory method.
+
+---
+
+## How the final code works, request to response
+See [architecture.md §3](architecture.md#3-request-to-response-starting-a-run) and the sequence
+diagrams [06](uml/06-sequence-start-run.png) and [07](uml/07-sequence-review-undo.png).
