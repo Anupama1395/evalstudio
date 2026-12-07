@@ -24,7 +24,7 @@ exported to CSV or a Markdown report.
 | Stack | Java 26, Spring Boot 4.2 (MVC, Data JPA, Validation), Thymeleaf, H2 (file), Chart.js 4, Gradle |
 | LLMs | Ollama (`llama3.2:3b`, `qwen2.5-coder:1.5b`) + a deterministic mock |
 | Design patterns | 16: 15 GoF + Null Object (see [docs/PATTERNS.md](docs/PATTERNS.md)) |
-| Tests | 100 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
+| Tests | 102 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
 | Refactoring | Three documented passes, tagged in Git (see [docs/REFACTORING.md](docs/REFACTORING.md)) |
 
 ## Documentation
@@ -70,7 +70,7 @@ To use another port: `./gradlew bootRun --args='--server.port=8081'`.
 
 ### Test
 ```bash
-./gradlew test          # 100 tests, no Ollama needed
+./gradlew test          # 102 tests, no Ollama needed
 ./gradlew ollamaTest    # 1 extra test that calls a real local Ollama
 ```
 

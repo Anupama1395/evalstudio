@@ -70,7 +70,7 @@ called as dependencies; they are not separate services of EvalStudio.
 | NFR6 | Robust to model failures | Retry decorator; failures recorded per answer, never crash a run |
 | NFR7 | Safe handling of untrusted code (demo level) | Separate process, `-I` isolated mode, temp folder, minimal env, timeout, output limit |
 | NFR8 | Maintainability | Feature modules, Facade, patterns, 2 refactoring passes |
-| NFR9 | Testability | 100 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
+| NFR9 | Testability | 102 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
 | NFR10 | Configurable without recompiling | `application.properties` with Singleton fallbacks |
 | NFR11 | Bounded cost of AI grading | Judge created lazily and limited to a call budget per run (Proxy) |
 

@@ -217,6 +217,29 @@ the new open-ended sample. It now imports any bundled sample that is missing by 
 acceptance scenarios). A real run of the open-ended sample with the mock model as the judge gave
 2 PASS, 3 FAIL and 1 NEEDS_REVIEW, with the judge's reasoning on each answer page.
 
+### P3-5. Bug found on a real database: enum columns that could not grow
+**Problem.** The tests always start from an empty database, so they passed, but the app failed to
+start on the database the demo had been using since Pass 1: `Value not permitted for column
+('CODE_PYTHON', 'MULTIPLE_CHOICE', 'SHORT_ANSWER'): "OPEN_ENDED"`. Hibernate 7 stores
+`@Enumerated(STRING)` fields in H2 as native `ENUM` columns that list the allowed names, and
+`ddl-auto=update` never changes an existing column, so the new `QuestionType.OPEN_ENDED` was
+rejected while seeding the open-ended sample. Mapping the fields as `VARCHAR` (with `@JdbcTypeCode`
+or an `AttributeConverter`) did not help: Hibernate then writes the same list as a `CHECK` constraint.
+
+**Fix.** `shared/EnumColumnUpgrade`, a startup runner ordered before every other runner, turns
+`ENUM` columns into `VARCHAR(20)` (keeping the stored values) and drops `IN (...)` value-list checks.
+Java still allows only real constants; the database no longer keeps a copy of the list that the
+schema update cannot change. It does nothing on a database that is already up to date. The
+alternative, a migration tool such as Flyway, is the production answer but was more than this
+project needed.
+
+**Verification.** `EnumColumnUpgradeTest` (2 tests) recreates the old `ENUM` column, shows it
+rejects `OPEN_ENDED`, upgrades it and stores an open-ended question; it also proves a name added
+in a future version is accepted. On a copy of the real demo database: all six enum columns were
+upgraded, the open-ended sample was seeded, the existing runs (24/24 and 16/16) and review queue
+were intact, a judged run gave the same 2 PASS / 3 FAIL / 1 NEEDS_REVIEW, and a second start
+changed nothing. `./gradlew test`: 102/102.
+
 ## How the final code works, request to response
 See [architecture.md §3](architecture.md#3-request-to-response-starting-a-run) and the sequence
 diagrams [06](uml/06-sequence-start-run.png) and [07](uml/07-sequence-review-undo.png).
