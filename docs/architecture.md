@@ -12,7 +12,7 @@ The assignment requires **one deployable system**. Within that rule there are tw
 EvalStudio uses the **modular monolith**. The original prototype was layered; refactoring R1
 reorganised it by feature.
 
-Diagrams: [component](uml/02-component.png) · [deployment](uml/11-deployment.png) · [ER](uml/10-er.png)
+Diagrams: [component](uml/02-component.png) · [deployment](uml/11-deployment.png) · [ER](uml/10-er.png) · [run states](uml/09-state-run.png) · [LLM judge](uml/12-class-judge.png)
 
 ## 2. Modules
 
@@ -20,7 +20,7 @@ Diagrams: [component](uml/02-component.png) · [deployment](uml/11-deployment.pn
 |---|---|---|---|
 | `dataset` | Parse, validate, store and query datasets | `DatasetService` | `dataset`, `question` |
 | `inference` | Talk to models: factories, Ollama adapter, decorators, prompts | `ProviderRegistry`, `PromptBuilder` | (in-memory cache) |
-| `evaluation` | Runs: lifecycle, background execution, pipeline, scoring, verdicts | `RunService` | `evaluation_run`, `model_response` |
+| `evaluation` | Runs: lifecycle (State), background execution, pipeline, scoring, verdicts, LLM judge (`evaluation/judge`) | `RunService` | `evaluation_run`, `model_response` |
 | `review` | Human decisions with undo and audit | `ReviewService` | `review_decision` |
 | `analytics` | Summaries, leaderboard, disagreements (read only) | `AnalyticsService` | none |
 | `export` | CSV and Markdown reports | `ExportService` | none |
@@ -51,7 +51,8 @@ Diagram: [uml/06-sequence-start-run.png](uml/06-sequence-start-run.png)
    provider and wraps it in **Decorators** (cache, then retry, then logging, then the real
    provider; `OllamaAdapter` is an **Adapter**).
 7. For each question: build the prompt, call the model and time it, pick the scorer
-   **Strategy** for the question type, apply `VerdictPolicy`, save the `ModelResponse`, and
+   **Strategy** for the question type (for OPEN_ENDED questions the `JudgeScorer` asks the run's
+   judge, a **Proxy** around the LLM judge, or the **Null Object** `NoJudge`), apply `VerdictPolicy`, save the `ModelResponse`, and
    publish `ResponseEvaluatedEvent` (**Observer**). `RunProgressListener` increments the
    progress counter with an UPDATE statement.
 8. At the end, the run is marked COMPLETED (or CANCELLED or FAILED) and `RunFinishedEvent` is
@@ -65,6 +66,12 @@ Diagram: [uml/06-sequence-start-run.png](uml/06-sequence-start-run.png)
 - **UPDATE statements for status and progress.** The worker holds a detached copy of the run.
   Saving that copy would overwrite the counter with stale values, so `markStarted`,
   `incrementCompleted` and `markFinished` are JPQL updates.
+- **Guarded status changes (State pattern).** Status updates only apply if the current status may
+  move to the new one (`… WHERE status IN :from`, from `RunStatus.statesThatCanMoveTo`). Cancelling a
+  queued run and the runner starting it can therefore race safely: exactly one wins.
+- **The judge is per run and lazy.** `EvaluationPipeline.execute` asks a hook for a `ScoringContext`
+  once per run; `JudgeFactory` returns a `JudgeProxy` whose real judge is only created when the first
+  open-ended answer arrives, and which stops after a call budget.
 - **Each answer is saved immediately.** A crash keeps the work done so far. On startup, runs
   left QUEUED or RUNNING are marked FAILED ("Interrupted because the application was restarted").
 - **Final verdict vs. automatic verdict.** Both are stored. Analytics use the final verdict,
@@ -77,5 +84,5 @@ Diagram: [uml/06-sequence-start-run.png](uml/06-sequence-start-run.png)
 | Thymeleaf (server-side HTML) | No separate frontend deployment, which suits a monolith |
 | Spring Data JPA + H2 file | Real SQL persistence with zero installation |
 | Chart.js via WebJar | Served from the JAR, so it works offline |
-| Ollama | Free, local, private LLM inference; easy to switch models |
+| Ollama | Free, local, private LLM inference; easy to switch models; also usable as the judge |
 | `python3` subprocess | Functional correctness for code, with a timeout |

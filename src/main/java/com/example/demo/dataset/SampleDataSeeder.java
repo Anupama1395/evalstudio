@@ -7,7 +7,10 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-/** Loads the bundled sample datasets the first time the app starts with an empty database. */
+/**
+ * Loads the bundled sample datasets on startup: all of them into an empty database, and any
+ * sample added in a newer version (such as the open-ended set) into an existing one.
+ */
 @Component
 public class SampleDataSeeder implements ApplicationRunner {
 
@@ -23,10 +26,14 @@ public class SampleDataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!properties.seedSamples() || datasets.count() > 0) return;
+        if (!properties.seedSamples()) return;
+        int seeded = 0;
         for (String file : DatasetService.SAMPLE_FILES) {
-            datasets.importSample(file);
+            if (!datasets.sampleImported(file)) {
+                datasets.importSample(file);
+                seeded++;
+            }
         }
-        log.info("Seeded {} sample datasets", DatasetService.SAMPLE_FILES.size());
+        if (seeded > 0) log.info("Seeded {} sample datasets", seeded);
     }
 }

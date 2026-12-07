@@ -1,7 +1,12 @@
 package com.example.demo.inference;
 
+import com.example.demo.evaluation.judge.LlmJudge;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Deterministic "model" used by tests and offline demos. It answers the bundled sample
@@ -76,6 +81,18 @@ public class MockProvider implements LLMProvider {
         ANSWERS.put("copies a remote repository", "git clone");
         ANSWERS.put("single class or function in isolation", "unit test");
 
+        // Open-ended (graded by the LLM judge): good, partial and wrong answers
+        ANSWERS.put("Observer design pattern", "The Observer pattern sets up a one-to-many dependency: a subject keeps "
+            + "a list of observers and notifies all of them automatically when its state changes. Use it when several "
+            + "objects must react to changes in another object without tight coupling, such as event listeners or UI updates.");
+        ANSWERS.put("database index", "An index helps the database find rows faster, like the index of a book.");
+        ANSWERS.put("difference between TCP and UDP", "TCP and UDP are two programming languages used to build websites.");
+        ANSWERS.put("race condition", "A race condition happens when the result depends on the timing of threads that "
+            + "access shared data and at least one writes. Prevent it by synchronising access with locks or atomic "
+            + "operations, or by avoiding shared mutable state.");
+        ANSWERS.put("unit tests valuable", "Unit tests catch bugs early and check small pieces of code in isolation.");
+        ANSWERS.put("idempotent", "I am not sure what that means.");
+
         // CS Fundamentals: multiple choice
         ANSWERS.put("sorting algorithm is stable", "C");
         ANSWERS.put("O(1) average lookup", "Answer: B");
@@ -83,6 +100,44 @@ public class MockProvider implements LLMProvider {
         ANSWERS.put("notifies dependents", "D");
         ANSWERS.put("filters groups after aggregation", "I think it is HAVING");
         ANSWERS.put("test-driven development", "C");
+    }
+
+    private static final Set<String> STOP_WORDS = Set.of("that", "this", "with", "from", "they", "them", "their",
+        "when", "which", "while", "have", "been", "into", "each", "such", "than", "then", "also", "only", "used",
+        "uses", "because", "without", "whether", "other", "more", "some", "many", "does", "very", "over", "after");
+
+    /**
+     * Mock judge: scores by how many key words of the reference answer appear in the answer.
+     * Crude but deterministic, so judge results are repeatable in tests and offline demos.
+     */
+    static String judge(String prompt) {
+        Set<String> reference = keywords(section(prompt, "Reference answer:", "Answer to grade:"));
+        Set<String> answer = keywords(section(prompt, "Answer to grade:", "Reply in exactly"));
+        Set<String> found = new TreeSet<>(reference);
+        found.retainAll(answer);
+        double recall = reference.isEmpty() ? 0 : (double) found.size() / reference.size();
+        int score = recall >= 0.55 ? 5 : recall >= 0.4 ? 4 : recall >= 0.25 ? 3 : recall >= 0.1 ? 2 : 1;
+        Set<String> missing = new TreeSet<>(reference);
+        missing.removeAll(answer);
+        String missingText = missing.stream().limit(5).reduce((a, b) -> a + ", " + b).orElse("nothing");
+        return "SCORE: " + score + "\nREASON: (mock judge, keyword overlap) The answer covers " + found.size() + " of "
+            + reference.size() + " key terms of the reference; missing for example: " + missingText + ".";
+    }
+
+    private static String section(String text, String start, String end) {
+        int from = text.indexOf(start);
+        if (from < 0) return "";
+        from += start.length();
+        int to = text.indexOf(end, from);
+        return text.substring(from, to < 0 ? text.length() : to);
+    }
+
+    private static Set<String> keywords(String text) {
+        Set<String> words = new TreeSet<>();
+        Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^a-z0-9]+"))
+            .filter(w -> w.length() > 3 && !STOP_WORDS.contains(w))
+            .forEach(words::add);
+        return words;
     }
 
     private static String code(String body) {
@@ -96,6 +151,9 @@ public class MockProvider implements LLMProvider {
 
     @Override
     public String generate(String prompt) {
+        if (prompt.startsWith(LlmJudge.PROMPT_MARKER)) {
+            return judge(prompt);
+        }
         for (Map.Entry<String, String> entry : ANSWERS.entrySet()) {
             if (prompt.contains(entry.getKey())) {
                 return entry.getValue();

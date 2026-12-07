@@ -8,12 +8,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Any value that is not set falls back to the AppConfig singleton.
  */
 @ConfigurationProperties(prefix = "evalstudio")
-public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python, Boolean seedSamples) {
+public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python, Judge judge, Boolean seedSamples) {
 
     public EvalStudioProperties {
         ollama = ollama != null ? ollama : new Ollama(null, null, 0, null, null, 0, 0, 0);
         verdict = verdict != null ? verdict : new Verdict(0, 0);
         python = python != null ? python : new Python(null, 0, 0);
+        judge = judge != null ? judge : new Judge(0);
         seedSamples = seedSamples == null || seedSamples;
     }
 
@@ -50,9 +51,16 @@ public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python
         }
     }
 
+    /** LLM-as-judge settings: the most judge calls one run may make (JudgeProxy budget). */
+    public record Judge(int maxCallsPerRun) {
+        public Judge {
+            maxCallsPerRun = maxCallsPerRun > 0 ? maxCallsPerRun : 200;
+        }
+    }
+
     /** Defaults only; used by unit tests that run without Spring. */
     public static EvalStudioProperties defaults() {
-        return new EvalStudioProperties(null, null, null, null);
+        return new EvalStudioProperties(null, null, null, null, null);
     }
 
     private static boolean isBlank(String s) {

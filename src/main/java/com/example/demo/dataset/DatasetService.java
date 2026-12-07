@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DatasetService {
 
     public static final List<String> SAMPLE_FILES =
-        List.of("quick-check.csv", "cs-fundamentals.csv", "python-coding.jsonl");
+        List.of("quick-check.csv", "cs-fundamentals.csv", "python-coding.jsonl", "open-ended.csv");
 
     private final DatasetRepository datasets;
     private final QuestionRepository questions;
@@ -108,6 +108,11 @@ public class DatasetService {
         return questions.findByIdInOrderByIdAsc(ids);
     }
 
+    /** True if the bundled sample has already been imported (by its title). */
+    public boolean sampleImported(String fileName) {
+        return datasets.existsByName(sampleTitle(fileName));
+    }
+
     public long count() {
         return datasets.count();
     }
@@ -132,6 +137,7 @@ public class DatasetService {
             case "quick-check.csv" -> "Quick Check (5 questions)";
             case "cs-fundamentals.csv" -> "CS Fundamentals";
             case "python-coding.jsonl" -> "Python Coding";
+            case "open-ended.csv" -> "Open-ended (LLM judge)";
             default -> baseName(fileName);
         };
     }

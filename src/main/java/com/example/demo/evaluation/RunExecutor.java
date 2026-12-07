@@ -57,7 +57,9 @@ public class RunExecutor {
                 finish(run, RunStatus.CANCELLED, null);
                 return;
             }
-            runs.markStarted(runId, RunStatus.RUNNING, LocalDateTime.now());
+            if (!runs.moveToRunning(runId, LocalDateTime.now())) {
+                return; // no longer QUEUED: it was cancelled while waiting
+            }
             List<Question> questions = datasets.questionsById(run.getQuestionIds());
             pipeline.execute(run, questions);
             finish(run, cancellations.isRequested(runId) ? RunStatus.CANCELLED : RunStatus.COMPLETED, null);
@@ -70,15 +72,16 @@ public class RunExecutor {
     }
 
     private void finish(EvaluationRun run, RunStatus status, String error) {
-        runs.markFinished(run.getId(), status, LocalDateTime.now(), error);
-        events.publishEvent(new RunFinishedEvent(run.getId(), run.getName(), status, error));
+        if (runs.finish(run.getId(), status, LocalDateTime.now(), error)) {
+            events.publishEvent(new RunFinishedEvent(run.getId(), run.getName(), status, error));
+        }
     }
 
     /** Runs left RUNNING/QUEUED by a previous shutdown can never finish; mark them failed. */
     @EventListener(ApplicationReadyEvent.class)
     public void recoverInterruptedRuns() {
         for (EvaluationRun run : runs.findByStatusIn(List.of(RunStatus.RUNNING, RunStatus.QUEUED))) {
-            runs.markFinished(run.getId(), RunStatus.FAILED, LocalDateTime.now(),
+            runs.finish(run.getId(), RunStatus.FAILED, LocalDateTime.now(),
                 "Interrupted because the application was restarted");
         }
     }

@@ -50,6 +50,14 @@ public class EvaluationRun {
     @Column(length = 2000)
     private String errorMessage;
 
+    /** Model that grades OPEN_ENDED answers; null means no judge (NoJudge). */
+    @Column(length = 200)
+    private String judgeModel;
+    @Column(length = 40)
+    private String judgeRubric;
+    @Column(length = 500)
+    private String judgeInstructions;
+
     protected EvaluationRun() {
     }
 
@@ -63,6 +71,14 @@ public class EvaluationRun {
         this.totalTasks = modelNames.size() * questionIds.size();
         this.status = RunStatus.QUEUED;
         this.createdAt = LocalDateTime.now();
+    }
+
+    public EvaluationRun(Dataset dataset, String name, List<String> modelNames, List<Long> questionIds,
+                         boolean useCache, String judgeModel, String judgeRubric, String judgeInstructions) {
+        this(dataset, name, modelNames, questionIds, useCache);
+        this.judgeModel = judgeModel;
+        this.judgeRubric = judgeRubric;
+        this.judgeInstructions = judgeInstructions;
     }
 
     public int getProgressPercent() {
@@ -89,4 +105,8 @@ public class EvaluationRun {
     public LocalDateTime getStartedAt() { return startedAt; }
     public LocalDateTime getFinishedAt() { return finishedAt; }
     public String getErrorMessage() { return errorMessage; }
+    public String getJudgeModel() { return judgeModel; }
+    public String getJudgeRubric() { return judgeRubric; }
+    public String getJudgeInstructions() { return judgeInstructions; }
+    public boolean hasJudge() { return judgeModel != null && !judgeModel.isBlank(); }
 }

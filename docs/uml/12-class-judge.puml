@@ -1,0 +1,90 @@
+@startuml
+title LLM-as-judge - Proxy, Prototype, Null Object (and Strategy, Template Method hook)
+skinparam classAttributeIconSize 0
+hide empty members
+
+abstract class EvaluationPipeline <<Template Method>> {
+  + execute(run, questions) {final}
+  # createScoringContext(run) : ScoringContext <<hook>>
+  # score(question, answer, context)
+}
+class LlmEvaluationPipeline
+EvaluationPipeline <|-- LlmEvaluationPipeline
+
+interface QuestionScorer <<Strategy>> {
+  + supports() : QuestionType
+  + score(question, answer)
+  + score(question, answer, context) <<default>>
+}
+class JudgeScorer {
+  supports() = OPEN_ENDED
+}
+class ShortAnswerScorer
+class MultipleChoiceScorer
+class CodeExecutionScorer
+QuestionScorer <|.. JudgeScorer
+QuestionScorer <|.. ShortAnswerScorer
+QuestionScorer <|.. MultipleChoiceScorer
+QuestionScorer <|.. CodeExecutionScorer
+
+class ScoringContext <<record>> {
+  judge : Judge
+  {static} NONE
+}
+
+interface Judge {
+  + evaluate(question, answer) : JudgeVerdict
+  + describe() : String
+}
+class LlmJudge <<real subject>> {
+  - model : LLMProvider
+  - rubric : JudgeRubric
+  + {static} parse(reply) : JudgeVerdict
+}
+class JudgeProxy <<Proxy>> {
+  - factory : Supplier<Judge>
+  - real : Judge  (created lazily)
+  - maxCalls, calls
+}
+enum NoJudge <<Null Object>> {
+  INSTANCE
+}
+Judge <|.. LlmJudge
+Judge <|.. JudgeProxy
+Judge <|.. NoJudge
+JudgeProxy o--> Judge : real (lazy)
+
+class JudgeVerdict <<record>> {
+  score : 1..5
+  reasoning
+  reliable
+  + normalized() : 0..1
+}
+
+class JudgeRubric <<Prototype>> {
+  key, label, criteria
+  extraInstructions
+  + copy() : JudgeRubric
+  + withInstruction(text) : JudgeRubric
+}
+class RubricCatalog {
+  - prototypes : Map<String, JudgeRubric>
+  + get(key) : JudgeRubric  (a copy)
+  + all() : List<JudgeRubric>  (copies)
+}
+RubricCatalog o--> "3" JudgeRubric : prototypes
+class JudgeFactory {
+  + forRun(run) : Judge
+}
+interface LLMProvider
+
+LlmEvaluationPipeline --> JudgeFactory : createScoringContext
+JudgeFactory ..> JudgeProxy : creates
+JudgeFactory ..> NoJudge : no judge model
+JudgeFactory --> RubricCatalog : get(key).withInstruction(...)
+LlmJudge --> LLMProvider
+LlmJudge --> JudgeRubric
+JudgeScorer --> ScoringContext
+ScoringContext --> Judge
+Judge ..> JudgeVerdict
+@enduml

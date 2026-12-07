@@ -39,7 +39,8 @@
                 <dt>Final verdict</dt><dd th:text="${r.finalVerdict.label}"></dd>
                 <dt>Reviewer note</dt><dd th:text="${r.reviewNote != null ? r.reviewNote : '-'}"></dd>
             </dl>
-            <h2 style="margin-top:18px" th:if="${r.executionOutput != null}">Execution output</h2>
+            <h2 style="margin-top:18px" th:if="${r.executionOutput != null}"
+                th:text="${r.question.type.name() == 'OPEN_ENDED'} ? 'Judge\'s verdict' : 'Execution output'">Execution output</h2>
             <pre th:if="${r.executionOutput != null}" th:text="${r.executionOutput}"></pre>
         </section>
     </div>

@@ -38,10 +38,10 @@ called as dependencies; they are not separate services of EvalStudio.
 | FR2 | Validate every row; reject the whole file with line-numbered errors if any row is invalid | `validation/*` (Chain of Responsibility) |
 | FR3 | Store datasets and questions persistently | `Dataset`, `Question`, H2 |
 | FR4 | Browse a dataset and filter by category and type | `dataset.html` |
-| FR5 | Support three question types: SHORT_ANSWER, MULTIPLE_CHOICE, CODE_PYTHON | `QuestionType`, scorers |
+| FR5 | Support four question types: SHORT_ANSWER, MULTIPLE_CHOICE, CODE_PYTHON, OPEN_ENDED | `QuestionType`, scorers |
 | FR6 | Start a run with one or more models and an optional reproducible sample size | `RunService`, `RunRequest` |
 | FR7 | Show which models are available (mock always; Ollama models if installed) | `ProviderRegistry.providers()` |
-| FR8 | Execute runs in the background with live progress, and allow cancel | `RunExecutor`, `/api/runs/{id}/progress` |
+| FR8 | Execute runs in the background with live progress, and allow cancel (a queued run is cancelled at once, a running one after the current question) | `RunExecutor`, `RunStatus` (State) |
 | FR9 | Score short answers with a weighted composite metric | `ShortAnswerScorer`, `CompositeScore` |
 | FR10 | Score multiple choice by extracting the option letter | `MultipleChoiceScorer`, `LetterExtractor` |
 | FR11 | Score Python answers by running them against the dataset's asserts, with a timeout | `CodeExecutionScorer`, `PythonRunner` |
@@ -54,6 +54,9 @@ called as dependencies; they are not separate services of EvalStudio.
 | FR18 | Export a run to CSV and Markdown | `export/*` |
 | FR19 | Activity feed of imports, finished runs and review actions | `activity/*` (Observer) |
 | FR20 | Optional response cache to avoid repeating identical calls | `CachingProvider` |
+| FR21 | Grade open-ended answers with an LLM judge: choose a judge model, a rubric (Correctness, Completeness, Clarity) and an optional extra instruction per run | `evaluation/judge/*`, `JudgeScorer` |
+| FR22 | Show the judge's score (1–5) and reasoning on each answer and in exports; send answers to human review when there is no judge or the judge's reply is unusable | `response.html`, `MarkdownExporter`, `NoJudge` |
+| FR23 | Limit the number of judge calls per run | `JudgeProxy`, `evalstudio.judge.max-calls-per-run` |
 
 ## 4. Non-functional requirements
 
@@ -67,8 +70,9 @@ called as dependencies; they are not separate services of EvalStudio.
 | NFR6 | Robust to model failures | Retry decorator; failures recorded per answer, never crash a run |
 | NFR7 | Safe handling of untrusted code (demo level) | Separate process, `-I` isolated mode, temp folder, minimal env, timeout, output limit |
 | NFR8 | Maintainability | Feature modules, Facade, patterns, 2 refactoring passes |
-| NFR9 | Testability | 83 automated tests; no LLM needed for the default test run |
+| NFR9 | Testability | 100 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
 | NFR10 | Configurable without recompiling | `application.properties` with Singleton fallbacks |
+| NFR11 | Bounded cost of AI grading | Judge created lazily and limited to a call budget per run (Proxy) |
 
 ## 5. Constraints and assumptions
 - One local user; no login.

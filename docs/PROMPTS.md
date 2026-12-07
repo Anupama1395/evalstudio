@@ -107,6 +107,24 @@ refactoring and prompts documents, and UML diagrams in PlantUML rendered to PNG.
 
 **Outcome:** the `docs/` folder and 11 diagrams.
 
+## Phase 7: LLM-as-judge and four more patterns (tag `v5-judge`)
+**Instruction:** "Add LLM-as-judge grading for a new OPEN_ENDED question type: a judge model, rubric
+presets and an optional per-run instruction. Use Prototype for rubric presets, Proxy to create the
+judge lazily and cap its calls, Null Object when no judge is chosen, and refactor the run lifecycle
+into the State pattern with guarded database updates. Keep the existing scorers unchanged.
+Add a sample dataset, unit tests for each pattern and acceptance tests."
+
+**My checks:**
+- `./gradlew test`: 100/100.
+- Read the judge prompt and the parser; tried replies with Markdown bold (`**SCORE: 4**`) and with no score.
+- Real run in the browser on a separate copy of the app (port 8082, its own database): 2 PASS, 3 FAIL, 1 NEEDS_REVIEW; the answer page shows the judge, score and reason.
+
+**Problems found and fixed:**
+- The seeder only filled an empty database, so the new sample would never appear in an existing
+  installation; it now adds missing samples.
+- The mock model would have answered the judge prompt as if it were a question (the prompt
+  contains the question text); judge prompts are now recognised first by their marker.
+
 ## What I verified myself
 - I read every class and can explain the request-to-response flow (architecture.md §3).
 - I ran all tests, the live Ollama test and a real multi-model run.

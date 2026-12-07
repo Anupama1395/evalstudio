@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PythonRunnerTest {
 
     private final PythonRunner runner = new PythonRunner(
-        new EvalStudioProperties(null, null, new EvalStudioProperties.Python("python3", 1, 4000), null));
+        new EvalStudioProperties(null, null, new EvalStudioProperties.Python("python3", 1, 4000), null, null));
 
     @Test
     void passingProgram() {

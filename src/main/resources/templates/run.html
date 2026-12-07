@@ -13,6 +13,7 @@
                 &middot; <span th:text="${run.questionIds.size()}"></span> questions
                 &middot; Duration: <span th:text="${run.durationText}"></span>
                 <span th:if="${run.useCache}"> &middot; cache on</span>
+                <span th:if="${run.hasJudge()}"> &middot; judge: <span th:text="${run.judgeModel} + ' (' + ${run.judgeRubric} + ')'"></span></span>
             </p>
         </div>
         <div class="actions">

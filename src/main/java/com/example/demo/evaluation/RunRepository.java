@@ -19,20 +19,35 @@ public interface RunRepository extends JpaRepository<EvaluationRun, Long> {
     List<EvaluationRun> findByStatusIn(List<RunStatus> statuses);
 
     // Status and progress are changed with UPDATE statements so the background runner
-    // never overwrites a counter with a stale copy of the entity.
+    // never overwrites a counter with a stale copy of the entity. Status updates are guarded
+    // ("and r.status in :from"), so only transitions that RunStatus allows can happen (State pattern).
 
     @Modifying
     @Transactional
-    @Query("update EvaluationRun r set r.status = :status, r.startedAt = :time where r.id = :id")
-    int markStarted(@Param("id") Long id, @Param("status") RunStatus status, @Param("time") LocalDateTime time);
+    @Query("""
+        update EvaluationRun r set r.status = :status, r.startedAt = :time
+        where r.id = :id and r.status in :from""")
+    int markStarted(@Param("id") Long id, @Param("status") RunStatus status, @Param("time") LocalDateTime time,
+                    @Param("from") List<RunStatus> from);
 
     @Modifying
     @Transactional
     @Query("""
         update EvaluationRun r set r.status = :status, r.finishedAt = :time, r.errorMessage = :error
-        where r.id = :id""")
+        where r.id = :id and r.status in :from""")
     int markFinished(@Param("id") Long id, @Param("status") RunStatus status,
-                     @Param("time") LocalDateTime time, @Param("error") String error);
+                     @Param("time") LocalDateTime time, @Param("error") String error,
+                     @Param("from") List<RunStatus> from);
+
+    /** QUEUED to RUNNING. False if the run is no longer queued (for example cancelled meanwhile). */
+    default boolean moveToRunning(Long id, LocalDateTime time) {
+        return markStarted(id, RunStatus.RUNNING, time, RunStatus.statesThatCanMoveTo(RunStatus.RUNNING)) == 1;
+    }
+
+    /** Moves the run to a finished state. False if the current state does not allow it. */
+    default boolean finish(Long id, RunStatus status, LocalDateTime time, String error) {
+        return markFinished(id, status, time, error, RunStatus.statesThatCanMoveTo(status)) == 1;
+    }
 
     @Modifying
     @Transactional

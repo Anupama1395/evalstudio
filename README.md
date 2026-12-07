@@ -10,6 +10,8 @@ deterministic mock), and EvalStudio scores every answer:
 - **Short answers**: a weighted composite of exact match, phrase match and token similarity.
 - **Multiple choice**: extracts the chosen option letter.
 - **Python code**: runs the model's code against the dataset's `assert` tests.
+- **Open-ended answers**: graded from 1 to 5 by an **LLM judge** (a second model) against a reference
+  answer, with a chosen rubric (Correctness, Completeness, Clarity) and an optional extra instruction.
 
 Answers the scorers cannot decide are sent to a **human review queue**, where a reviewer can
 mark them PASS or FAIL and undo the decision. Results are shown in a leaderboard, in
@@ -21,21 +23,21 @@ exported to CSV or a Markdown report.
 | Architecture | Modular monolith: 9 feature modules in **one** Spring Boot JAR |
 | Stack | Java 26, Spring Boot 4.2 (MVC, Data JPA, Validation), Thymeleaf, H2 (file), Chart.js 4, Gradle |
 | LLMs | Ollama (`llama3.2:3b`, `qwen2.5-coder:1.5b`) + a deterministic mock |
-| Design patterns | 12 (see [docs/PATTERNS.md](docs/PATTERNS.md)) |
-| Tests | 83 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
-| Refactoring | Two documented passes, tagged in Git (see [docs/REFACTORING.md](docs/REFACTORING.md)) |
+| Design patterns | 16: 15 GoF + Null Object (see [docs/PATTERNS.md](docs/PATTERNS.md)) |
+| Tests | 100 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
+| Refactoring | Three documented passes, tagged in Git (see [docs/REFACTORING.md](docs/REFACTORING.md)) |
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | Project context, functional and non-functional requirements |
-| [docs/use-cases.md](docs/use-cases.md) | Nine use cases with main and alternative flows |
+| [docs/use-cases.md](docs/use-cases.md) | Eleven use cases with main and alternative flows |
 | [docs/architecture.md](docs/architecture.md) | Why a modular monolith, module rules, request-to-response flow |
-| [docs/PATTERNS.md](docs/PATTERNS.md) | All 12 patterns: where they are, why they fit |
+| [docs/PATTERNS.md](docs/PATTERNS.md) | All 16 patterns: where they are, why they fit |
 | [docs/REFACTORING.md](docs/REFACTORING.md) | Before, after and benefit for each refactoring |
 | [docs/PROMPTS.md](docs/PROMPTS.md) | The AI prompts used during development |
-| [docs/uml/](docs/uml) | 11 UML diagrams (PlantUML source + PNG) |
+| [docs/uml/](docs/uml) | 12 UML diagrams (PlantUML source + PNG) |
 
 ## Setup
 
@@ -55,10 +57,11 @@ On an 8 GB machine, let Ollama keep only one model in memory: `OLLAMA_MAX_LOADED
 ```bash
 ./gradlew bootRun
 ```
-Open http://localhost:8080. On first start, three sample datasets are loaded:
+Open http://localhost:8080. On first start, four sample datasets are loaded:
 - Quick Check (5 questions)
 - CS Fundamentals (20 short-answer and multiple-choice questions)
 - Python Coding (8 problems with tests)
+- Open-ended (LLM judge) (6 questions with reference answers)
 
 Data is stored in `./data/evalstudio.mv.db`; delete that folder to start fresh.
 The H2 console is at http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./data/evalstudio`, user `sa`, no password).
@@ -67,7 +70,7 @@ To use another port: `./gradlew bootRun --args='--server.port=8081'`.
 
 ### Test
 ```bash
-./gradlew test          # 83 tests, no Ollama needed
+./gradlew test          # 100 tests, no Ollama needed
 ./gradlew ollamaTest    # 1 extra test that calls a real local Ollama
 ```
 
@@ -83,6 +86,7 @@ java -jar build/libs/demo-1.0.0.jar
 3. Watch the live progress bar. When the run finishes, the charts and results appear.
 4. Click **Review flagged**. The mock's `binary_search` answer timed out (an infinite loop). Mark it FAIL with a note, then click **Undo** to show the Command pattern.
 5. Click **Compare models** to see where the models disagree, then **Export report**.
+6. **New run** → *Open-ended (LLM judge)*, model *Mock model*, judge *Mock model* (or `llama3.2:3b`), rubric *Completeness* → **Start evaluation**. Open an answer to see the judge's score and reason. Run it again with *No judge*: every answer goes to review (Null Object).
 
 ## Configuration (`src/main/resources/application.properties`)
 | Property | Default | Meaning |
@@ -93,11 +97,13 @@ java -jar build/libs/demo-1.0.0.jar
 | `evalstudio.ollama.retry-attempts` / `retry-backoff-millis` | `2` / `500` | RetryingProvider decorator |
 | `evalstudio.verdict.pass-threshold` / `fail-threshold` | `0.8` / `0.4` | Score ≥ pass → PASS, < fail → FAIL, otherwise NEEDS_REVIEW |
 | `evalstudio.python.timeout-seconds` | `5` | Kill code that runs longer than this |
+| `evalstudio.judge.max-calls-per-run` | `200` | Most judge calls one run may make (JudgeProxy) |
 
 ## Dataset format
 CSV header: `id,category,type,prompt,expected_answer,choices,test_code`
 
-- `type` is `SHORT_ANSWER`, `MULTIPLE_CHOICE` or `CODE_PYTHON`.
+- `type` is `SHORT_ANSWER`, `MULTIPLE_CHOICE`, `CODE_PYTHON` or `OPEN_ENDED`.
+- Open-ended: `expected_answer` is the reference answer the judge compares with.
 - Multiple choice: `choices` separated by `|`; `expected_answer` is a letter.
 - Python: `test_code` holds `assert` lines. Use JSON or JSONL for code questions:
 
@@ -112,8 +118,11 @@ CSV header: `id,category,type,prompt,expected_answer,choices,test_code`
 | `v2-refactored` | Refactoring pass 1 on the prototype (R1–R8) |
 | `v3-features` | Full feature build |
 | `v4-refactored` | Refactoring pass 2 on the new code (P2-1 to P2-4) |
+| `part1-final` | Submission of v4 |
+| `v5-judge` | LLM-as-judge with four more patterns; refactoring pass 3 (P3-1 to P3-4) |
 
 `git diff v1-generated v2-refactored` shows refactoring pass 1. `git diff v3-features v4-refactored` shows pass 2.
+`git diff part1-final v5-judge` shows pass 3 and the judge feature.
 
 ## Security note on code execution
 Model-generated Python runs in a separate `python3 -I` process, in a new temporary folder, with a

@@ -15,6 +15,9 @@ public final class RunRequest {
     private final Integer sampleSize;
     private final boolean useCache;
     private final String name;
+    private final String judgeModel;
+    private final String judgeRubric;
+    private final String judgeInstructions;
 
     private RunRequest(Builder b) {
         this.datasetId = b.datasetId;
@@ -22,6 +25,9 @@ public final class RunRequest {
         this.sampleSize = b.sampleSize;
         this.useCache = b.useCache;
         this.name = b.name;
+        this.judgeModel = b.judgeModel;
+        this.judgeRubric = b.judgeRubric;
+        this.judgeInstructions = b.judgeInstructions;
     }
 
     public static Builder builder() {
@@ -33,6 +39,10 @@ public final class RunRequest {
     public Integer sampleSize() { return sampleSize; }
     public boolean useCache() { return useCache; }
     public String name() { return name; }
+    /** Blank means no judge: OPEN_ENDED answers then go to human review. */
+    public String judgeModel() { return judgeModel; }
+    public String judgeRubric() { return judgeRubric; }
+    public String judgeInstructions() { return judgeInstructions; }
 
     public static final class Builder {
         private Long datasetId;
@@ -40,6 +50,9 @@ public final class RunRequest {
         private Integer sampleSize;
         private boolean useCache;
         private String name;
+        private String judgeModel;
+        private String judgeRubric;
+        private String judgeInstructions;
 
         public Builder dataset(Long datasetId) {
             this.datasetId = datasetId;
@@ -66,10 +79,20 @@ public final class RunRequest {
             return this;
         }
 
+        public Builder judge(String model, String rubric, String instructions) {
+            this.judgeModel = model == null || model.isBlank() ? null : model.strip();
+            this.judgeRubric = rubric == null || rubric.isBlank() ? null : rubric.strip();
+            this.judgeInstructions = instructions == null || instructions.isBlank() ? null : instructions.strip();
+            return this;
+        }
+
         public RunRequest build() {
             if (datasetId == null) throw new IllegalArgumentException("Choose a dataset");
             if (models.isEmpty()) throw new IllegalArgumentException("Choose at least one model");
             if (sampleSize != null && sampleSize < 1) throw new IllegalArgumentException("Sample size must be at least 1");
+            if (judgeInstructions != null && judgeInstructions.length() > 500) {
+                throw new IllegalArgumentException("Judge instructions must be at most 500 characters");
+            }
             return new RunRequest(this);
         }
     }

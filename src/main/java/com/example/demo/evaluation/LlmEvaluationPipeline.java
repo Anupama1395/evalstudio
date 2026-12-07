@@ -2,6 +2,8 @@ package com.example.demo.evaluation;
 
 import com.example.demo.dataset.Question;
 import com.example.demo.evaluation.event.ResponseEvaluatedEvent;
+import com.example.demo.evaluation.judge.JudgeFactory;
+import com.example.demo.evaluation.scoring.ScoringContext;
 import com.example.demo.evaluation.scoring.ScorerFactory;
 import com.example.demo.inference.LLMProvider;
 import com.example.demo.inference.PromptBuilder;
@@ -20,10 +22,12 @@ public class LlmEvaluationPipeline extends EvaluationPipeline {
     private final ModelResponseRepository responses;
     private final CancellationRegistry cancellations;
     private final ApplicationEventPublisher events;
+    private final JudgeFactory judges;
 
     public LlmEvaluationPipeline(ProviderRegistry providers, PromptBuilder prompts, ScorerFactory scorers,
                                  VerdictPolicy verdicts, ModelResponseRepository responses,
-                                 CancellationRegistry cancellations, ApplicationEventPublisher events) {
+                                 CancellationRegistry cancellations, ApplicationEventPublisher events,
+                                 JudgeFactory judges) {
         this.providers = providers;
         this.prompts = prompts;
         this.scorers = scorers;
@@ -31,6 +35,7 @@ public class LlmEvaluationPipeline extends EvaluationPipeline {
         this.responses = responses;
         this.cancellations = cancellations;
         this.events = events;
+        this.judges = judges;
     }
 
     @Override
@@ -44,8 +49,13 @@ public class LlmEvaluationPipeline extends EvaluationPipeline {
     }
 
     @Override
-    protected ScoreResult score(Question question, String answer) {
-        return scorers.forType(question.getType()).score(question, answer);
+    protected ScoringContext createScoringContext(EvaluationRun run) {
+        return new ScoringContext(judges.forRun(run));
+    }
+
+    @Override
+    protected ScoreResult score(Question question, String answer, ScoringContext context) {
+        return scorers.forType(question.getType()).score(question, answer, context);
     }
 
     @Override

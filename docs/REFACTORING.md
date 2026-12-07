@@ -177,6 +177,46 @@ the Command pattern. Adding a command type changes one factory method.
 
 ---
 
+## Pass 3: with the LLM-as-judge feature (tag `v5-judge`)
+
+### P3-1. Replace Type Code with State: `RunStatus`
+**Smell.** `RunStatus` was a plain enum (a type code). The rules about it were spread over
+`RunExecutor` (unconditional `markStarted` / `markFinished` updates) and `RunService.cancel`
+(`if (!status.isFinished())`). A queued run could not be cancelled until the runner reached it,
+and nothing prevented an illegal move such as CANCELLED → RUNNING if two threads raced.
+
+**Refactoring.** Each status became a state object with `nextStates()` and `onCancel()`.
+`RunService.cancel` asks the state what to do. The repository's updates became guarded
+(`WHERE status IN :from`) with the helper methods `moveToRunning` and `finish`, so an update
+that the current state does not allow changes nothing and returns false.
+
+**Benefit.** One place defines the lifecycle; illegal transitions are impossible even under races;
+a queued run is now cancelled immediately (new behaviour, covered by an acceptance test).
+
+### P3-2. Introduce Parameter Object + hook: `ScoringContext`
+**Smell.** Scorers received only `(question, answer)`. The judge depends on the run (judge model,
+rubric, instructions), so it could not be passed without changing every scorer.
+
+**Refactoring.** `QuestionScorer` got a default method `score(question, answer, ScoringContext)` that
+delegates to the old one, so the three existing scorers did not change. The template method calls
+a new hook `createScoringContext(run)` once per run; `LlmEvaluationPipeline` overrides it to build
+the run's judge.
+
+**Benefit.** Open/closed: the judge was added as a new `QuestionScorer` (`JudgeScorer`) plus one
+hook; no existing scorer was edited.
+
+### P3-3. Introduce Null Object: `NoJudge`
+Instead of a nullable judge and `if (judge != null)` checks, runs without a judge get `NoJudge`,
+whose verdict sends the answer to review.
+
+### P3-4. Seed new samples into existing databases
+`SampleDataSeeder` used to seed only an empty database, so existing installations would never get
+the new open-ended sample. It now imports any bundled sample that is missing by name.
+
+**Verification.** `./gradlew test`: 100/100 (83 before + 17 new: `RunStatusTest`, `JudgeTest`, three
+acceptance scenarios). A real run of the open-ended sample with the mock model as the judge gave
+2 PASS, 3 FAIL and 1 NEEDS_REVIEW, with the judge's reasoning on each answer page.
+
 ## How the final code works, request to response
 See [architecture.md §3](architecture.md#3-request-to-response-starting-a-run) and the sequence
 diagrams [06](uml/06-sequence-start-run.png) and [07](uml/07-sequence-review-undo.png).

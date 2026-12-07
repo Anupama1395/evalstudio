@@ -14,7 +14,7 @@ public class QuestionTypeValidator extends RowValidator {
         for (QuestionRow row : rows) {
             QuestionType type = parse(row.type());
             if (type == null) {
-                problems.add(at(row) + "unknown type '" + row.type() + "'. Use SHORT_ANSWER, MULTIPLE_CHOICE or CODE_PYTHON");
+                problems.add(at(row) + "unknown type '" + row.type() + "'. Use SHORT_ANSWER, MULTIPLE_CHOICE, CODE_PYTHON or OPEN_ENDED");
                 continue;
             }
             switch (type) {
@@ -24,6 +24,11 @@ public class QuestionTypeValidator extends RowValidator {
                 case MULTIPLE_CHOICE -> checkMultipleChoice(row, problems);
                 case CODE_PYTHON -> {
                     if (isBlank(row.testCode())) problems.add(at(row) + "CODE_PYTHON needs 'test_code' with assert statements");
+                }
+                case OPEN_ENDED -> {
+                    if (isBlank(row.expectedAnswer())) {
+                        problems.add(at(row) + "OPEN_ENDED needs 'expected_answer' (a reference answer for the judge)");
+                    }
                 }
             }
         }

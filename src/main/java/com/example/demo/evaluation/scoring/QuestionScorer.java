@@ -13,4 +13,12 @@ public interface QuestionScorer {
     QuestionType supports();
 
     ScoreResult score(Question question, String answer);
+
+    /**
+     * Scores with per-run context (such as the run's LLM judge). Scorers that need no context
+     * keep the default, so adding the judge did not change any existing scorer.
+     */
+    default ScoreResult score(Question question, String answer, ScoringContext context) {
+        return score(question, answer);
+    }
 }

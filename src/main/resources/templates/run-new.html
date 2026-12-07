@@ -40,6 +40,28 @@
                     <small>If a model already answered the same prompt, reuse that answer (CachingProvider decorator).</small></label>
             </div>
 
+            <h2 style="margin-top:22px">LLM-as-judge (for open-ended questions)</h2>
+            <p class="note">Open-ended answers cannot be checked by exact match. A judge model grades each one
+                from 1 to 5 against the reference answer with the chosen rubric. Without a judge they all go to
+                human review. Other question types are not affected.</p>
+
+            <label for="judgeModel">Judge model</label>
+            <select id="judgeModel" name="judgeModel">
+                <option value="">No judge (send open-ended answers to review)</option>
+                <option th:each="p : ${providers}" th:value="${p.name()}" th:disabled="${!p.available()}"
+                        th:text="${p.label()} + (${p.available()} ? '' : ' (not available)')"></option>
+            </select>
+
+            <label for="judgeRubric">Rubric</label>
+            <select id="judgeRubric" name="judgeRubric">
+                <option th:each="r : ${rubrics}" th:value="${r.key()}" th:text="${r.label()} + ': ' + ${r.description()}"></option>
+            </select>
+
+            <label for="judgeInstructions">Extra instruction for the judge (optional)</label>
+            <input id="judgeInstructions" type="text" name="judgeInstructions" maxlength="500"
+                   placeholder="e.g. Be strict about technical terminology">
+            <p class="note">Added to a copy of the rubric for this run only; the preset itself never changes.</p>
+
             <p><button type="submit">Start evaluation</button></p>
         </form>
     </section>

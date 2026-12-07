@@ -1,6 +1,7 @@
 package com.example.demo.evaluation;
 
 import com.example.demo.dataset.Question;
+import com.example.demo.evaluation.scoring.ScoringContext;
 import com.example.demo.inference.LLMProvider;
 import java.util.List;
 
@@ -15,6 +16,7 @@ import java.util.List;
 public abstract class EvaluationPipeline {
 
     public final void execute(EvaluationRun run, List<Question> questions) {
+        ScoringContext context = createScoringContext(run);
         for (String model : run.getModelNames()) {
             LLMProvider provider = createProvider(model, run.isUseCache());
 
@@ -35,7 +37,7 @@ public abstract class EvaluationPipeline {
                 }
                 long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
-                ScoreResult score = error == null ? score(question, answer) : ScoreResult.providerError(error);
+                ScoreResult score = error == null ? score(question, answer, context) : ScoreResult.providerError(error);
                 record(run, question, model, answer, latencyMs, error, score);
             }
         }
@@ -45,10 +47,15 @@ public abstract class EvaluationPipeline {
 
     protected abstract String buildPrompt(Question question);
 
-    protected abstract ScoreResult score(Question question, String answer);
+    protected abstract ScoreResult score(Question question, String answer, ScoringContext context);
 
     protected abstract void record(EvaluationRun run, Question question, String model, String answer,
                                    long latencyMs, String error, ScoreResult score);
+
+    /** Hook: per-run scoring context (e.g. the run's LLM judge). Default: no judge. */
+    protected ScoringContext createScoringContext(EvaluationRun run) {
+        return ScoringContext.NONE;
+    }
 
     /** Hook with a default; subclasses may override. */
     protected boolean isCancelled(Long runId) {

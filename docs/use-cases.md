@@ -68,3 +68,30 @@ flagged answer.
 ## UC9 Check model status
 The dashboard and the New run page show each model as Available or Unavailable, with the reason
 (Ollama not running, or the model not installed).
+
+## UC10 Grade open-ended answers with an LLM judge
+- **Actor:** ML Engineer
+- **Precondition:** a dataset with OPEN_ENDED questions (each with a reference answer), for
+  example the bundled "Open-ended (LLM judge)" sample.
+- **Main flow:**
+  1. On New run, the Engineer picks the dataset and the models to test.
+  2. In the *LLM-as-judge* section they pick a judge model (for example `llama3.2:3b`, or the mock
+     model offline), a rubric (Correctness, Completeness, Clarity) and optionally an extra
+     instruction such as "Be strict about technical terms".
+  3. The system copies the rubric preset, adds the instruction to the copy, and starts the run.
+  4. For each open-ended answer the judge returns a score from 1 to 5 and a reason. The score
+     becomes the answer's overall score (5 = 1.0, 3 = 0.5, 1 = 0.0); the verdict policy turns it
+     into PASS, FAIL or NEEDS_REVIEW.
+  5. The answer page shows "Judge's verdict" with the judge, score and reason; exports include it.
+- **Alternatives:**
+  - 2a. No judge chosen: every open-ended answer is marked NEEDS_REVIEW for a human (Null Object).
+  - 4a. The judge's reply has no readable score, or the judge model fails: that answer is NEEDS_REVIEW with the reason.
+  - 4b. The run reaches the judge call budget: remaining open-ended answers are NEEDS_REVIEW.
+
+## UC11 Cancel a run
+- **Actor:** ML Engineer
+- **Main flow:** the Engineer clicks *Cancel run*. What happens depends on the run's state (State pattern):
+  - QUEUED: the run is cancelled immediately and will never start.
+  - RUNNING: the current model call finishes, then the run stops as CANCELLED.
+  - COMPLETED, FAILED or CANCELLED: nothing to cancel; the page says so.
+

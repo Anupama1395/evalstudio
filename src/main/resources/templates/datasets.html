@@ -36,11 +36,14 @@
                     <code>expected_answer</code> is a letter (A, B, C...).</li>
                 <li><strong>CODE_PYTHON</strong>: <code>test_code</code> with <code>assert</code> statements.
                     Use JSON or JSONL for code, because code spans several lines.</li>
+                <li><strong>OPEN_ENDED</strong>: <code>expected_answer</code> is a reference answer; an LLM judge
+                    grades each answer against it from 1 to 5.</li>
             </ul>
             <p>Sample files:
                 <a th:href="@{/datasets/samples/quick-check.csv}">quick-check.csv</a>,
                 <a th:href="@{/datasets/samples/cs-fundamentals.csv}">cs-fundamentals.csv</a>,
-                <a th:href="@{/datasets/samples/python-coding.jsonl}">python-coding.jsonl</a></p>
+                <a th:href="@{/datasets/samples/python-coding.jsonl}">python-coding.jsonl</a>,
+                <a th:href="@{/datasets/samples/open-ended.csv}">open-ended.csv</a></p>
         </section>
     </div>
 

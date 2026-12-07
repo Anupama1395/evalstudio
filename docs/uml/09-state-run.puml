@@ -1,14 +1,19 @@
 @startuml
-title State - EvaluationRun.status
+title State pattern - EvaluationRun.status (RunStatus)
+state QUEUED : onCancel() = CANCEL_NOW
+state RUNNING : onCancel() = STOP_AFTER_CURRENT_QUESTION
+state COMPLETED : final (no next states)
+state CANCELLED : final (no next states)
+state FAILED : final (no next states)
 [*] --> QUEUED : startRun()
-QUEUED --> RUNNING : executor picks it up
-QUEUED --> CANCELLED : cancel before start
-RUNNING --> COMPLETED : all answers scored
-RUNNING --> CANCELLED : cancel requested
-RUNNING --> FAILED : unexpected error
+QUEUED --> RUNNING : moveToRunning()\nWHERE status IN (QUEUED)
+QUEUED --> CANCELLED : cancel() - at once
 QUEUED --> FAILED : app restarted
-RUNNING --> FAILED : app restarted
+RUNNING --> COMPLETED : all answers scored
+RUNNING --> CANCELLED : cancel() - after current question
+RUNNING --> FAILED : unexpected error / restart
 COMPLETED --> [*]
 CANCELLED --> [*]
 FAILED --> [*]
+note "Every transition is a guarded UPDATE:\n... WHERE status IN statesThatCanMoveTo(target)\nso an illegal or racing update changes nothing." as N1
 @enduml

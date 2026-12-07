@@ -33,7 +33,8 @@ class RepositoryTest {
         em.flush();
 
         runs.incrementCompleted(run.getId());
-        runs.markFinished(run.getId(), RunStatus.COMPLETED, LocalDateTime.now(), null);
+        assertTrue(runs.moveToRunning(run.getId(), LocalDateTime.now()));
+        assertTrue(runs.finish(run.getId(), RunStatus.COMPLETED, LocalDateTime.now(), null));
         em.clear();
 
         EvaluationRun reloaded = runs.findById(run.getId()).orElseThrow();

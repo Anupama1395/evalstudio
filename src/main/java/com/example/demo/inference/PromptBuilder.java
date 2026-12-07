@@ -24,6 +24,10 @@ public class PromptBuilder {
                 ```python code block. Do not include tests, examples or explanations.
 
                 Task: %s""".formatted(question.getPrompt());
+            case OPEN_ENDED -> """
+                Answer the question in two to four clear sentences.
+
+                Question: %s""".formatted(question.getPrompt());
         };
     }
 

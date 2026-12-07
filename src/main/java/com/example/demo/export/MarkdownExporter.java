@@ -58,7 +58,9 @@ public class MarkdownExporter extends ReportExporter {
         out.append("**Answer:**\n\n```\n").append(r.getResponseText() == null ? "" : r.getResponseText().strip())
             .append("\n```\n\n");
         if (r.getExecutionOutput() != null) {
-            out.append("**Execution output:**\n\n```\n").append(r.getExecutionOutput()).append("\n```\n\n");
+            String label = r.getQuestion().getType() == com.example.demo.dataset.QuestionType.OPEN_ENDED
+                ? "Judge's verdict" : "Execution output";
+            out.append("**").append(label).append(":**\n\n```\n").append(r.getExecutionOutput()).append("\n```\n\n");
         }
         if (r.getReviewNote() != null) {
             out.append("**Reviewer note:** ").append(r.getReviewNote()).append("\n\n");

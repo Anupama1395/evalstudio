@@ -1,11 +1,14 @@
 # EvalStudio: Design Patterns
 
-EvalStudio uses **12 GoF design patterns** (the assignment requires at least 7). For each one
+EvalStudio uses **16 design patterns** (the assignment requires at least 7): 15 from the Gang of
+Four book plus Null Object. Patterns 13–16 came with the **LLM-as-judge** feature. For each one
 this page gives the problem it solves, where it is in the code, and why it fits better than the
 simpler alternative. Class diagrams:
 - [inference](uml/03-class-inference.png)
 - [evaluation](uml/04-class-evaluation.png)
 - [review, observer and facade](uml/05-class-review-observer-facade.png)
+- [LLM judge (Proxy, Prototype, Null Object)](uml/12-class-judge.png)
+- [run lifecycle (State)](uml/09-state-run.png)
 
 | # | Pattern | Category | Main classes |
 |---|---|---|---|
@@ -21,6 +24,10 @@ simpler alternative. Class diagrams:
 | 10 | Observer | Behavioral | Spring events + `RunProgressListener`, `ActivityLogListener` |
 | 11 | Command | Behavioral | `review/command/*` |
 | 12 | Chain of Responsibility | Behavioral | `dataset/validation/*` |
+| 13 | State | Behavioral | `evaluation/RunStatus` (+ guarded updates in `RunRepository`) |
+| 14 | Proxy | Structural | `evaluation/judge/JudgeProxy` |
+| 15 | Prototype | Creational | `evaluation/judge/JudgeRubric`, `RubricCatalog` |
+| 16 | Null Object | Behavioral (Woolf, PLoP 1997) | `evaluation/judge/NoJudge` |
 
 ---
 
@@ -197,6 +204,71 @@ problem, not a cascade of follow-up errors.
 **Why this pattern.** Each rule is a small class that can be tested alone. Adding a rule means
 adding one link.
 
+## 13. State: the run lifecycle (`RunStatus`)
+**Problem.** A run moves QUEUED → RUNNING → COMPLETED / FAILED / CANCELLED. Before, the rules were
+scattered: `RunExecutor` set statuses with unconditional `UPDATE`s, and "cancel" meant the same
+thing in every state, so a run that was still queued had to wait for the runner to pick it up
+before it could be cancelled. Nothing stopped an impossible move such as CANCELLED → RUNNING.
+
+**Where.** `evaluation/RunStatus.java`. Each constant is a state object with its own behaviour:
+`nextStates()` (the allowed transitions) and `onCancel()` (what cancel means in that state):
+```java
+QUEUED  { nextStates() = RUNNING, CANCELLED, FAILED;   onCancel() = CANCEL_NOW }
+RUNNING { nextStates() = COMPLETED, CANCELLED, FAILED; onCancel() = STOP_AFTER_CURRENT_QUESTION }
+COMPLETED, FAILED, CANCELLED { nextStates() = {};      onCancel() = NOTHING_TO_CANCEL }
+```
+`RunService.cancel` delegates to the state (`run.getStatus().onCancel()`) instead of if/else. The
+database enforces the same rules: `RunRepository.moveToRunning` and `finish` run
+`UPDATE … WHERE status IN (states that may move to the target)`, computed by
+`RunStatus.statesThatCanMoveTo`.
+
+**Why this pattern.** The behaviour that depends on the state lives with the state, so a new state
+(for example PAUSED) is added in one place. The guarded updates make the rules hold even when the
+web thread (cancel) and the runner thread race. `RunStatusTest` and the acceptance test
+`givenAQueuedRun_whenCancelled_…` check it: a queued run is cancelled at once and can never start.
+
+## 14. Proxy: `JudgeProxy`
+**Problem.** The LLM judge calls a model, which is slow and (for hosted models) costs money. Runs
+without open-ended questions should never touch the judge model; a big dataset should not make
+unlimited judge calls; and a judge failure should not fail the whole run.
+
+**Where.** `evaluation/judge/JudgeProxy` implements `Judge`, like the real `LlmJudge`, and controls
+access to it:
+- **virtual proxy:** the real judge is created on the first open-ended answer (`Supplier<Judge>`);
+- **protection proxy:** at most `evalstudio.judge.max-calls-per-run` (default 200) calls; after that, and
+  when the judge throws, it returns an "unreliable" verdict that sends the answer to human review.
+
+`JudgeFactory.forRun(run)` returns the proxy; the scorer never knows.
+
+**Why this pattern (and not Decorator).** EvalStudio's decorators (`CachingProvider`,
+`RetryingProvider`) add behaviour to every call. The proxy adds no behaviour to the judgement;
+it decides whether and when the real object exists and may be called. `JudgeTest` checks lazy
+creation, the budget and failure handling.
+
+## 15. Prototype: `JudgeRubric` and `RubricCatalog`
+**Problem.** Judges use rubrics (Correctness, Completeness, Clarity). A run may add its own
+instruction ("be strict about terminology"). Editing a shared preset would leak that instruction
+into every later run; rebuilding a rubric from scratch every time duplicates its set-up.
+
+**Where.** `RubricCatalog` registers one prototype per rubric and `get(key)` always returns
+`prototype.copy()` (a deep copy). `JudgeRubric.withInstruction(text)` returns a further copy with
+the run's instruction. The run form lists `catalog.all()` (also copies).
+
+**Why this pattern.** New rubric objects come from cloning ready-made ones, so presets can never
+be changed by accident and customising one is cheap. `JudgeTest.catalogHandsOutCopiesSoPresetsNeverChange`
+proves the preset is unchanged after a run customised its copy.
+
+## 16. Null Object: `NoJudge`
+**Problem.** A judge is optional. Without a pattern, every caller would need
+`if (judge != null) … else …`, and forgetting one check would crash a run.
+
+**Where.** `evaluation/judge/NoJudge` (an enum singleton) implements `Judge`. Its verdict says
+"No judge model was chosen for this run" and is marked unreliable, so the answer goes to human
+review. `ScoringContext.NONE` uses it, and `JudgeFactory` returns it when the run has no judge model.
+
+**Why this pattern.** "No judge" is a real behaviour (send to review), not a missing object. The
+scorer, the pipeline and the template method treat every run the same way.
+
 ---
 
 ## How the patterns were chosen
@@ -212,6 +284,11 @@ I started from the problems in the requirements, not from a list of patterns:
 - **Module boundaries:** Facade.
 - **One source of defaults:** Singleton.
 
-Seven of the twelve (Singleton, Builder, Factory Method, Adapter, Strategy, Composite, Template
-Method) were already in the AI-generated prototype. The new features added the other five
-where a real need appeared.
+- **Behaviour that depends on a lifecycle state:** State.
+- **Controlling access to an expensive, optional collaborator:** Proxy.
+- **Customising shared presets safely:** Prototype.
+- **An optional collaborator without null checks:** Null Object.
+
+Seven of the sixteen (Singleton, Builder, Factory Method, Adapter, Strategy, Composite, Template
+Method) were already in the AI-generated prototype. The features added the other nine where a
+real need appeared: five with datasets, reviews and analytics, and four with the LLM judge.

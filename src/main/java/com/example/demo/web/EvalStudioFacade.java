@@ -8,6 +8,8 @@ import com.example.demo.analytics.LeaderboardEntry;
 import com.example.demo.analytics.RunSummary;
 import com.example.demo.dataset.*;
 import com.example.demo.evaluation.*;
+import com.example.demo.evaluation.judge.JudgeRubric;
+import com.example.demo.evaluation.judge.RubricCatalog;
 import com.example.demo.export.ExportService;
 import com.example.demo.inference.ProviderInfo;
 import com.example.demo.inference.ProviderRegistry;
@@ -34,10 +36,11 @@ public class EvalStudioFacade {
     private final AnalyticsService analytics;
     private final ExportService exports;
     private final ActivityLogListener activity;
+    private final RubricCatalog rubrics;
 
     public EvalStudioFacade(DatasetService datasets, RunService runs, ProviderRegistry providers,
                             ReviewService review, AnalyticsService analytics, ExportService exports,
-                            ActivityLogListener activity) {
+                            ActivityLogListener activity, RubricCatalog rubrics) {
         this.datasets = datasets;
         this.runs = runs;
         this.providers = providers;
@@ -45,6 +48,7 @@ public class EvalStudioFacade {
         this.analytics = analytics;
         this.exports = exports;
         this.activity = activity;
+        this.rubrics = rubrics;
     }
 
     // ---- Dashboard
@@ -74,21 +78,28 @@ public class EvalStudioFacade {
 
     // ---- Models and runs
     public List<ProviderInfo> providers() { return providers.providers(); }
+    public List<JudgeRubric> rubrics() { return rubrics.all(); }
     public boolean ollamaRunning() { return providers.ollamaRunning(); }
 
     public EvaluationRun startRun(Long datasetId, List<String> models, Integer sampleSize, boolean useCache,
                                   String name) {
+        return startRun(datasetId, models, sampleSize, useCache, name, null, null, null);
+    }
+
+    public EvaluationRun startRun(Long datasetId, List<String> models, Integer sampleSize, boolean useCache,
+                                  String name, String judgeModel, String judgeRubric, String judgeInstructions) {
         RunRequest request = RunRequest.builder()
             .dataset(datasetId)
             .models(models)
             .sampleSize(sampleSize)
             .useCache(useCache)
             .name(name)
+            .judge(judgeModel, judgeRubric, judgeInstructions)
             .build();
         return runs.startRun(request);
     }
 
-    public void cancelRun(Long id) { runs.cancel(id); }
+    public RunStatus.CancelAction cancelRun(Long id) { return runs.cancel(id); }
     public EvaluationRun run(Long id) { return runs.get(id); }
     public List<EvaluationRun> allRuns() { return runs.all(); }
     public List<EvaluationRun> recentRuns() { return runs.recent(); }

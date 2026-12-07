@@ -33,6 +33,7 @@ class EvalStudioAcceptanceTest {
     @Autowired DatasetService datasets;
     @Autowired RunService runs;
     @Autowired AnalyticsService analytics;
+    @Autowired RunRepository runRepository;
 
     // ---------- helpers ----------
 
@@ -255,5 +256,70 @@ class EvalStudioAcceptanceTest {
     @Test
     void unknownRunShowsNotFoundPage() throws Exception {
         mvc.perform(get("/runs/999999")).andExpect(status().isNotFound());
+    }
+
+    // ---------- UC: grade open-ended answers with an LLM judge ----------
+
+    @Test
+    void givenAJudgeModel_whenRunningOpenEndedQuestions_thenTheJudgeGradesEveryAnswer() throws Exception {
+        // Given the open-ended dataset, the mock model answering and the mock model judging
+        MvcResult result = mvc.perform(post("/runs")
+                .param("datasetId", datasetId("Open-ended (LLM judge)").toString())
+                .param("models", "mock")
+                .param("judgeModel", "mock")
+                .param("judgeRubric", "completeness")
+                .param("judgeInstructions", "Be strict about technical terms"))
+            .andExpect(status().is3xxRedirection()).andReturn();
+        String location = result.getResponse().getRedirectedUrl();
+        Long runId = Long.valueOf(location.substring(location.lastIndexOf('/') + 1));
+
+        // When the run finishes
+        EvaluationRun run = awaitFinished(runId);
+
+        // Then every answer carries the judge's verdict, and good and wrong answers are told apart
+        assertEquals(RunStatus.COMPLETED, run.getStatus());
+        assertEquals("mock", run.getJudgeModel());
+        assertEquals("completeness", run.getJudgeRubric());
+        List<ModelResponse> responses = runs.responses(runId);
+        assertEquals(6, responses.size());
+        assertTrue(responses.stream().allMatch(r -> r.getExecutionOutput().contains("Judge: mock (Completeness)")));
+        assertEquals(Verdict.PASS, responseFor(runId, "OE01").getAutoVerdict(), "complete answer");
+        assertEquals(Verdict.FAIL, responseFor(runId, "OE03").getAutoVerdict(), "wrong answer");
+        assertEquals(Verdict.FAIL, responseFor(runId, "OE06").getAutoVerdict(), "non-answer");
+
+        // And the response page shows the judge's reasoning
+        String page = html("/responses/" + responseFor(runId, "OE01").getId());
+        assertTrue(page.contains("Judge&#39;s verdict") || page.contains("Judge's verdict"));
+        assertTrue(page.contains("Score: 5/5"));
+    }
+
+    @Test
+    void givenNoJudge_whenRunningOpenEndedQuestions_thenAllAnswersGoToHumanReview() throws Exception {
+        Long runId = startRun(datasetId("Open-ended (LLM judge)"), "mock");
+
+        awaitFinished(runId);
+
+        assertTrue(runs.responses(runId).stream().allMatch(r -> r.getAutoVerdict() == Verdict.NEEDS_REVIEW));
+        assertTrue(responseFor(runId, "OE01").getExecutionOutput().contains("No judge model was chosen"));
+    }
+
+    // ---------- UC: cancel a run (State pattern) ----------
+
+    @Test
+    void givenAQueuedRun_whenCancelled_thenItIsCancelledAtOnceAndCannotBeCancelledAgain() {
+        // Given a run that is queued (saved but not handed to the runner)
+        var dataset = datasets.get(datasetId("Quick Check (5 questions)"));
+        Long questionId = datasets.questions(dataset.getId()).getFirst().getId();
+        EvaluationRun queued = runRepository.save(new EvaluationRun(dataset, "queued", List.of("mock"),
+            List.of(questionId), false));
+
+        // When the user cancels it, it is cancelled immediately
+        assertEquals(RunStatus.CancelAction.CANCEL_NOW, runs.cancel(queued.getId()));
+        assertEquals(RunStatus.CANCELLED, runs.get(queued.getId()).getStatus());
+
+        // And a finished run can neither be cancelled again nor be started
+        assertEquals(RunStatus.CancelAction.NOTHING_TO_CANCEL, runs.cancel(queued.getId()));
+        assertFalse(runRepository.moveToRunning(queued.getId(), java.time.LocalDateTime.now()));
+        assertEquals(RunStatus.CANCELLED, runs.get(queued.getId()).getStatus());
     }
 }
