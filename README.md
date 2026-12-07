@@ -118,11 +118,11 @@ CSV header: `id,category,type,prompt,expected_answer,choices,test_code`
 | `v2-refactored` | Refactoring pass 1 on the prototype (R1–R8) |
 | `v3-features` | Full feature build |
 | `v4-refactored` | Refactoring pass 2 on the new code (P2-1 to P2-4) |
-| `part1-final` | Submission of v4 |
 | `v5-judge` | LLM-as-judge with four more patterns; refactoring pass 3 (P3-1 to P3-4) |
+| `part1-final` | **Final submission** (same commit as the latest version) |
 
 `git diff v1-generated v2-refactored` shows refactoring pass 1. `git diff v3-features v4-refactored` shows pass 2.
-`git diff part1-final v5-judge` shows pass 3 and the judge feature.
+`git diff v4-refactored v5-judge` shows pass 3 and the judge feature.
 
 ## Security note on code execution
 Model-generated Python runs in a separate `python3 -I` process, in a new temporary folder, with a
