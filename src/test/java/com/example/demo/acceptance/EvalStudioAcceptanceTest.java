@@ -229,6 +229,53 @@ class EvalStudioAcceptanceTest {
         assertTrue(page.contains("Pass rate by category"));
     }
 
+    // ---------- UC: put two models head to head in the Model Arena ----------
+
+    @Autowired ModelResponseRepository responseRepository;
+
+    @Test
+    void givenTwoModelsOnTheSameQuestions_whenArenaOpened_thenWinsAndDecidingQuestionsAreShown() throws Exception {
+        // Given a finished mock run, and a second model's answers to the same questions (all wrong)
+        Long runId = startRun(datasetId("Quick Check (5 questions)"), "mock");
+        awaitFinished(runId);
+        for (ModelResponse r : runs.responses(runId)) {
+            responseRepository.save(new ModelResponse(runs.get(runId), r.getQuestion(), "ollama:rival", "no idea", 500,
+                null, new ScoreResult(0, 0, 0, "no idea", null, false), Verdict.FAIL));
+        }
+        long mockPasses = runs.responses(runId).stream()
+            .filter(r -> r.getModelName().equals("mock") && r.getFinalVerdict() == Verdict.PASS).count();
+
+        // When the user opens the arena for the two models
+        String page = html("/arena?a=mock&b=ollama:rival");
+
+        // Then the mock model leads with one win per question it got right
+        assertTrue(page.contains("Model arena"));
+        assertTrue(page.contains("Leads"));
+        assertTrue(page.contains("Deciding questions"));
+        assertTrue(page.contains("<div class=\"big\">" + mockPasses + "</div>"));
+        assertTrue(html("/arena?a=mock&b=mock").contains("Pick two different models."));
+    }
+
+    // ---------- UC: try one prompt on several models in the Playground ----------
+
+    @Test
+    void givenAPromptAndExpectedAnswer_whenAskedInPlayground_thenEachModelAnswerIsScored() throws Exception {
+        assertTrue(html("/playground").contains("Ask models"));
+
+        String page = mvc.perform(post("/playground").locale(Locale.US)
+                .param("prompt", "Which data structure works in LIFO order?")
+                .param("expected", "Stack")
+                .param("models", "mock", "ollama:llama3.2:3b"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(page.contains("Stack"));
+        assertTrue(page.contains("100%"));
+        assertTrue(page.contains("This model is not available right now"));
+
+        String empty = mvc.perform(post("/playground").param("prompt", " ").param("models", "mock"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(empty.contains("Type a prompt to send to the models"));
+    }
+
     // ---------- UC9 and error handling ----------
 
     @Test

@@ -88,6 +88,27 @@ The dashboard and the New run page show each model as Available or Unavailable, 
   - 4a. The judge's reply has no readable score, or the judge model fails: that answer is NEEDS_REVIEW with the reason.
   - 4b. The run reaches the judge call budget: remaining open-ended answers are NEEDS_REVIEW.
 
+## UC12 Put two models head to head (Model arena)
+- **Actor:** ML Engineer
+- **Main flow:** the Engineer opens *Model arena* and picks two models (and optionally one run).
+  For every question both models answered, the latest answer of each is compared: a model wins the
+  question when its final verdict is PASS and the other's is not. The page shows the wins, the ties,
+  a win bar per category, and the deciding questions with both answers, each linking to its answer page.
+- **Alternative flows:**
+  - fewer than two models have completed runs: the page explains that two are needed;
+  - the two models share no question: the page says so;
+  - the same model is picked twice: "Pick two different models."
+
+## UC13 Try a prompt on several models (Playground)
+- **Actor:** ML Engineer
+- **Main flow:** the Engineer types a prompt (or clicks an example), optionally an expected answer,
+  ticks one to six models and clicks *Ask models*. Each model answers in turn; the answers appear
+  side by side with their latency. With an expected answer each one is scored like a short-answer
+  question and gets a verdict; the best score and the fastest answer are badged. Nothing is saved.
+- **Alternative flows:**
+  - empty or too long prompt, no model or more than six: an error is shown and nothing is sent;
+  - a model is not running or fails: its card shows the error and the other models still answer.
+
 ## UC11 Cancel a run
 - **Actor:** ML Engineer
 - **Main flow:** the Engineer clicks *Cancel run*. What happens depends on the run's state (State pattern):

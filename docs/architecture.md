@@ -20,9 +20,9 @@ Diagrams: [component](uml/02-component.png) · [deployment](uml/11-deployment.pn
 |---|---|---|---|
 | `dataset` | Parse, validate, store and query datasets | `DatasetService` | `dataset`, `question` |
 | `inference` | Talk to models: factories, Ollama adapter, decorators, prompts | `ProviderRegistry`, `PromptBuilder` | (in-memory cache) |
-| `evaluation` | Runs: lifecycle (State), background execution, pipeline, scoring, verdicts, LLM judge (`evaluation/judge`) | `RunService` | `evaluation_run`, `model_response` |
+| `evaluation` | Runs: lifecycle (State), background execution, pipeline, scoring, verdicts, LLM judge (`evaluation/judge`), Playground (`evaluation/playground`) | `RunService`, `PlaygroundService` | `evaluation_run`, `model_response` |
 | `review` | Human decisions with undo and audit | `ReviewService` | `review_decision` |
-| `analytics` | Summaries, leaderboard, disagreements (read only) | `AnalyticsService` | none |
+| `analytics` | Summaries, leaderboard, disagreements, head to head (read only) | `AnalyticsService` | none |
 | `export` | CSV and Markdown reports | `ExportService` | none |
 | `activity` | Activity feed built from events | `ActivityLogListener` | `activity_entry` |
 | `shared` | Configuration, exceptions, text helpers | `AppConfig`, `EvalStudioProperties` | none |

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Model arena')}"></head>
+<body>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Model arena</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Model arena</h1>
+                    <p class="lead">Put two models head to head on the questions both have answered. A model wins a
+                        question when its final verdict is Pass and the other model's is not.</p>
+                </div>
+            </div>
+
+            <div th:if="${models.size() < 2}" class="card empty-state">
+                <div class="icon-wrap"><svg><use href="#i-scale"/></svg></div>
+                <h3>Two models are needed</h3>
+                <p>Finish a run with at least two models and they can meet here.</p>
+                <a class="btn" th:href="@{/runs/new}">Start an evaluation</a>
+            </div>
+
+            <th:block th:if="${models.size() >= 2}">
+                <form class="card toolbar arena-picker" method="get" th:action="@{/arena}">
+                    <label class="sr-only" for="a">First model</label>
+                    <select id="a" name="a" onchange="this.form.submit()">
+                        <option th:each="m : ${models}" th:value="${m}" th:text="${#strings.replace(m, 'ollama:', '')}" th:selected="${m == a}">model</option>
+                    </select>
+                    <span class="vs-chip">vs</span>
+                    <label class="sr-only" for="b">Second model</label>
+                    <select id="b" name="b" onchange="this.form.submit()">
+                        <option th:each="m : ${models}" th:value="${m}" th:text="${#strings.replace(m, 'ollama:', '')}" th:selected="${m == b}">model</option>
+                    </select>
+                    <label class="sr-only" for="runId">Scope</label>
+                    <select id="runId" name="runId" onchange="this.form.submit()">
+                        <option value="">All completed runs</option>
+                        <option th:each="r : ${runs}" th:value="${r.id}" th:text="${r.name}" th:selected="${r.id == runId}">run</option>
+                    </select>
+                    <a class="btn btn-ghost" th:href="@{/arena(a=${b},b=${a},runId=${runId})}" title="Swap sides">
+                        <svg class="icon"><use href="#i-undo"/></svg>Swap</a>
+                    <noscript><button type="submit">Compare</button></noscript>
+                </form>
+
+                <div class="alert alert-error" th:if="${error != null}" style="margin-top:16px">
+                    <svg class="icon"><use href="#i-alert"/></svg><div th:text="${error}">Error</div>
+                </div>
+
+                <div th:if="${duel != null and duel.isEmpty()}" class="card empty-state" style="margin-top:16px">
+                    <div class="icon-wrap"><svg><use href="#i-scale"/></svg></div>
+                    <h3>No shared questions</h3>
+                    <p>These two models have not answered the same questions yet. Run them together on one dataset.</p>
+                    <a class="btn" th:href="@{/runs/new}">Start an evaluation</a>
+                </div>
+
+                <th:block th:if="${duel != null and !duel.isEmpty()}">
+                    <section class="card versus">
+                        <div class="side side-a" th:classappend="${duel.leader() == duel.modelA()} ? 'winner'">
+                            <div class="crown" th:if="${duel.leader() == duel.modelA()}"><svg class="icon"><use href="#i-trophy"/></svg>Leads</div>
+                            <div class="name" th:text="${#strings.replace(duel.modelA(), 'ollama:', '')}">A</div>
+                            <div class="big" th:text="${duel.a().wins()}">0</div>
+                            <div class="caption">wins</div>
+                            <dl class="mini">
+                                <div><dt>Pass rate</dt><dd th:text="${#numbers.formatDecimal(duel.a().passRate(),1,1)} + '%'">0%</dd></div>
+                                <div><dt>Avg score</dt><dd th:text="${#numbers.formatDecimal(duel.a().averageScore(),1,1)} + '%'">0%</dd></div>
+                                <div><dt>Avg latency</dt><dd th:text="${#numbers.formatInteger(duel.a().averageLatencyMs(),1,'COMMA')} + ' ms'">0 ms</dd></div>
+                            </dl>
+                        </div>
+                        <div class="middle">
+                            <div class="vs">VS</div>
+                            <div class="ties"><b th:text="${duel.ties()}">0</b> ties</div>
+                            <div class="muted small" th:text="${duel.bothPass()} + ' both right · ' + ${duel.bothMiss()} + ' both missed'">0</div>
+                            <div class="muted small" th:text="${duel.total()} + ' shared questions'">0</div>
+                        </div>
+                        <div class="side side-b" th:classappend="${duel.leader() == duel.modelB()} ? 'winner'">
+                            <div class="crown" th:if="${duel.leader() == duel.modelB()}"><svg class="icon"><use href="#i-trophy"/></svg>Leads</div>
+                            <div class="name" th:text="${#strings.replace(duel.modelB(), 'ollama:', '')}">B</div>
+                            <div class="big" th:text="${duel.b().wins()}">0</div>
+                            <div class="caption">wins</div>
+                            <dl class="mini">
+                                <div><dt>Pass rate</dt><dd th:text="${#numbers.formatDecimal(duel.b().passRate(),1,1)} + '%'">0%</dd></div>
+                                <div><dt>Avg score</dt><dd th:text="${#numbers.formatDecimal(duel.b().averageScore(),1,1)} + '%'">0%</dd></div>
+                                <div><dt>Avg latency</dt><dd th:text="${#numbers.formatInteger(duel.b().averageLatencyMs(),1,'COMMA')} + ' ms'">0 ms</dd></div>
+                            </dl>
+                        </div>
+                        <div class="tug" role="img" th:attr="aria-label=${duel.a().wins()} + ' wins, ' + ${duel.ties()} + ' ties, ' + ${duel.b().wins()} + ' wins'">
+                            <span class="t-a" th:style="'flex:' + ${duel.a().wins()}"></span>
+                            <span class="t-tie" th:style="'flex:' + ${duel.ties()}"></span>
+                            <span class="t-b" th:style="'flex:' + ${duel.b().wins()}"></span>
+                        </div>
+                    </section>
+
+                    <div class="grid grid-main" style="margin-top:20px">
+                        <section class="card">
+                            <div class="card-header"><div><h2>Deciding questions</h2>
+                                <p class="muted small" style="margin:2px 0 0">Where exactly one of the two got it right.</p></div>
+                                <span class="pill pill-brand" th:text="${duel.decisive().size()}">0</span></div>
+                            <div th:if="${duel.decisive().isEmpty()}" class="empty-state">
+                                <div class="icon-wrap"><svg><use href="#i-check"/></svg></div>
+                                <h3>Dead even</h3><p>On every shared question both models were right or both were wrong.</p>
+                            </div>
+                            <div class="duel" th:each="m : ${duel.decisive()}">
+                                <div class="duel-q">
+                                    <span class="tag" th:text="${m.question().externalId}">Q1</span>
+                                    <span class="tag tag-type" th:text="${m.question().category}">category</span>
+                                    <span class="q-text clamp" th:text="${m.question().prompt}">Question</span>
+                                </div>
+                                <div class="duel-answers">
+                                    <a class="answer" th:href="@{/responses/{id}(id=${m.a().id})}" th:classappend="${m.outcome().name() == 'A_WINS'} ? 'won'">
+                                        <span class="who"><span th:text="${#strings.replace(duel.modelA(), 'ollama:', '')}">A</span>
+                                            <span class="pill" th:classappend="'pill-' + ${m.a().finalVerdict}" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(m.a().finalVerdict, '_', ' ')))}">Pass</span></span>
+                                        <span class="text clamp" th:text="${m.a().responseText}">answer</span>
+                                    </a>
+                                    <a class="answer" th:href="@{/responses/{id}(id=${m.b().id})}" th:classappend="${m.outcome().name() == 'B_WINS'} ? 'won'">
+                                        <span class="who"><span th:text="${#strings.replace(duel.modelB(), 'ollama:', '')}">B</span>
+                                            <span class="pill" th:classappend="'pill-' + ${m.b().finalVerdict}" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(m.b().finalVerdict, '_', ' ')))}">Fail</span></span>
+                                        <span class="text clamp" th:text="${m.b().responseText}">answer</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="card">
+                            <div class="card-header"><h2>By category</h2></div>
+                            <div class="card-body">
+                                <div class="legend" style="margin-bottom:14px">
+                                    <span><i style="background:#4f46e5"></i><span th:text="${#strings.replace(duel.modelA(), 'ollama:', '')}">A</span></span>
+                                    <span><i style="background:#cbd5e1"></i>Tie</span>
+                                    <span><i style="background:#0ea5e9"></i><span th:text="${#strings.replace(duel.modelB(), 'ollama:', '')}">B</span></span>
+                                </div>
+                                <div class="cat-row" th:each="c : ${duel.categories()}">
+                                    <div class="cat-head"><span th:text="${c.category()}">category</span>
+                                        <span class="muted small" th:text="${c.aWins()} + ' – ' + ${c.ties()} + ' – ' + ${c.bWins()}">0</span></div>
+                                    <div class="tug thin">
+                                        <span class="t-a" th:style="'flex:' + ${c.aWins()}"></span>
+                                        <span class="t-tie" th:style="'flex:' + ${c.ties()}"></span>
+                                        <span class="t-b" th:style="'flex:' + ${c.bWins()}"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </th:block>
+            </th:block>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
+</body>
+</html>

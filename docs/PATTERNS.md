@@ -128,7 +128,7 @@ combinations can be nested. Weights are normalised automatically.
 each controller would need to know how they fit together (for example "build a `RunRequest`,
 then call `RunService`").
 
-**Where.** `web/EvalStudioFacade.java`. All five controllers and the JSON API depend only on it.
+**Where.** `web/EvalStudioFacade.java`. All the page controllers (including the Model arena and Playground) and the JSON API depend only on it.
 
 **Why this pattern.** It keeps module boundaries intact: controllers never import repositories
 or module internals. It gives one use-case-shaped API that is easy to explain and to test.

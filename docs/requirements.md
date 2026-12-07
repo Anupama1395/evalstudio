@@ -57,6 +57,8 @@ called as dependencies; they are not separate services of EvalStudio.
 | FR21 | Grade open-ended answers with an LLM judge: choose a judge model, a rubric (Correctness, Completeness, Clarity) and an optional extra instruction per run | `evaluation/judge/*`, `JudgeScorer` |
 | FR22 | Show the judge's score (1–5) and reasoning on each answer and in exports; send answers to human review when there is no judge or the judge's reply is unusable | `response.html`, `MarkdownExporter`, `NoJudge` |
 | FR23 | Limit the number of judge calls per run | `JudgeProxy`, `evalstudio.judge.max-calls-per-run` |
+| FR24 | Model arena: compare two models head to head on their shared questions (wins, ties, per category, deciding questions), across all runs or one run | `HeadToHead`, `arena.html` |
+| FR25 | Playground: send one prompt to up to six models, show the answers side by side with latency, and score them when an expected answer is given; nothing is saved | `PlaygroundService`, `playground.html` |
 
 ## 4. Non-functional requirements
 
@@ -70,7 +72,7 @@ called as dependencies; they are not separate services of EvalStudio.
 | NFR6 | Robust to model failures | Retry decorator; failures recorded per answer, never crash a run |
 | NFR7 | Safe handling of untrusted code (demo level) | Separate process, `-I` isolated mode, temp folder, minimal env, timeout, output limit |
 | NFR8 | Maintainability | Feature modules, Facade, patterns, 2 refactoring passes |
-| NFR9 | Testability | 105 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
+| NFR9 | Testability | 114 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
 | NFR10 | Configurable without recompiling | `application.properties` with Singleton fallbacks |
 | NFR11 | Bounded cost of AI grading | Judge created lazily and limited to a call budget per run (Proxy) |
 | NFR12 | Usability | Sidebar navigation on every page; search, filters and paging on runs, datasets and answers; live progress; clear empty, loading and error states |

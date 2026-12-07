@@ -25,6 +25,14 @@ public interface ModelResponseRepository extends JpaRepository<ModelResponse, Lo
         order by run.id desc, r.id""")
     List<ModelResponse> findByVerdict(@Param("verdict") Verdict verdict, @Param("runId") Long runId);
 
+    /** Answers of the given models in runs with the given status, optionally limited to one run. */
+    @Query("""
+        select r from ModelResponse r join fetch r.question join fetch r.run run
+        where run.status = :status and r.modelName in :models and (:runId is null or run.id = :runId)
+        order by r.id""")
+    List<ModelResponse> findForModels(@Param("models") List<String> models, @Param("status") RunStatus status,
+                                      @Param("runId") Long runId);
+
     long countByFinalVerdict(Verdict verdict);
 
     /** model, responses, passed, average score, average latency over completed runs. */

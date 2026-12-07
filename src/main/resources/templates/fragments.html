@@ -53,7 +53,9 @@
         <a th:href="@{/runs}" th:classappend="${active == 'runs' or active == 'new-run'} ? 'active'"><svg class="icon"><use href="#i-list"/></svg>Runs</a>
         <a th:href="@{/review}" th:classappend="${active == 'review'} ? 'active'"><svg class="icon"><use href="#i-check-circle"/></svg>Review queue
             <span class="count" th:if="${navReviewCount != null and navReviewCount > 0}" th:text="${navReviewCount}">0</span></a>
+        <a th:href="@{/playground}" th:classappend="${active == 'playground'} ? 'active'"><svg class="icon"><use href="#i-message"/></svg>Playground</a>
         <div class="nav-section">Insights</div>
+        <a th:href="@{/arena}" th:classappend="${active == 'arena'} ? 'active'"><svg class="icon"><use href="#i-scale"/></svg>Model arena</a>
         <a th:href="@{/models}" th:classappend="${active == 'models'} ? 'active'"><svg class="icon"><use href="#i-cpu"/></svg>Models</a>
     </nav>
     <div class="sidebar-foot">

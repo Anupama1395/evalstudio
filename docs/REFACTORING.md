@@ -250,6 +250,18 @@ Thymeleaf fragment, `pagination(page)`, renders every pager. `NavigationModel` (
 gives every page the review-queue count for the sidebar, so no controller has to remember it.
 `ListPagingTest` covers both classes (3 tests). `./gradlew test`: 105/105.
 
+### P3-7. Reusing the scorer and the factories for the Model arena and Playground (tag `v7-explore`)
+The Playground scores a typed answer against a typed expected answer, but `ShortAnswerScorer.score`
+took a `Question` entity. Instead of building a fake `Question` or copying the scoring code, an
+**Extract Method** split it: `score(String expected, String answer)` holds the logic and
+`score(Question, answer)` now delegates to it, so runs and the Playground score identically.
+`PlaygroundService` creates models through the same `ProviderRegistry` (Factory Method + decorators)
+and decides verdicts with the same `VerdictPolicy`; `EvalStudioFacade` gained two methods, so the
+controllers still talk only to the Facade.
+The arena's head-to-head logic is a pure static function, `HeadToHead.of(modelA, modelB, responses)`,
+fed by one fetch-joined query (`findForModels`), so it needs no database to test. `HeadToHeadTest`
+(3), `PlaygroundServiceTest` (4) and two acceptance tests cover it. `./gradlew test`: 114/114.
+
 ## How the final code works, request to response
 See [architecture.md §3](architecture.md#3-request-to-response-starting-a-run) and the sequence
 diagrams [06](uml/06-sequence-start-run.png) and [07](uml/07-sequence-review-undo.png).

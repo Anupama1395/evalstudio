@@ -31,7 +31,11 @@ public class ShortAnswerScorer implements QuestionScorer {
 
     @Override
     public ScoreResult score(Question question, String answer) {
-        String expected = question.getExpectedAnswer();
+        return score(question.getExpectedAnswer(), answer);
+    }
+
+    /** Scores free text against an expected answer; also used by the Playground. */
+    public ScoreResult score(String expected, String answer) {
         return new ScoreResult(
             exact.score(expected, answer),
             similarity.score(expected, answer),

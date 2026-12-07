@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Playground')}"></head>
+<body>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Playground</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Playground</h1>
+                    <p class="lead">Ask one question to several models at once and compare their answers side by side.
+                        Add an expected answer to have each one scored. Nothing here is saved.</p>
+                </div>
+            </div>
+
+            <form class="card playground-form" method="post" th:action="@{/playground}" id="playground-form">
+                <div class="card-body">
+                    <div class="field">
+                        <label for="prompt">Prompt</label>
+                        <textarea id="prompt" name="prompt" rows="4" maxlength="4000" required
+                                  placeholder="Ask anything, for example: Which data structure works in LIFO order?"
+                                  th:text="${prompt}"></textarea>
+                        <div class="examples">
+                            <span class="muted small">Try:</span>
+                            <button type="button" class="chip" th:each="ex : ${examples}"
+                                    th:attr="data-prompt=${ex[0]},data-expected=${ex[1]}" th:text="${ex[0]}">example</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="expected">Expected answer <span class="muted">(optional)</span></label>
+                        <input id="expected" type="text" name="expected" maxlength="500" th:value="${expected}"
+                               placeholder="For example: Stack">
+                        <div class="help">Scored like a short-answer question: exact match, contains and word overlap.
+                            80% or more is a pass.</div>
+                    </div>
+                    <label class="section-label">Models</label>
+                    <div class="options">
+                        <label th:each="p, s : ${providers}" class="option" th:classappend="${!p.available()} ? 'disabled'">
+                            <input type="checkbox" name="models" th:id="'pm-' + ${s.index}" th:value="${p.name()}"
+                                   th:disabled="${!p.available()}" th:checked="${chosen.contains(p.name())}">
+                            <span>
+                                <span class="title" th:text="${p.label()}">Model</span>
+                                <span class="desc"><span class="status-dot" th:classappend="${p.available()} ? 'on'"></span><span th:text="${p.kind()}">Local</span></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-footer">
+                    <span class="muted small">Models answer one after another; local models can take a few seconds each.</span>
+                    <button type="submit" id="ask-btn"><svg class="icon"><use href="#i-play"/></svg>Ask models</button>
+                </div>
+            </form>
+
+            <div class="alert alert-error" th:if="${error != null}" style="margin-top:16px">
+                <svg class="icon"><use href="#i-alert"/></svg><div th:text="${error}">Error</div>
+            </div>
+
+            <th:block th:if="${result != null}">
+                <div class="results-head">
+                    <h2>Answers</h2>
+                    <span class="muted small" th:text="${result.answers().size()} + (${result.answers().size() == 1} ? ' model' : ' models')">2 models</span>
+                </div>
+                <div class="answer-grid">
+                    <article class="card answer-card" th:each="ans : ${result.answers()}"
+                             th:classappend="${ans.failed()} ? 'is-error' : (${ans.verdict() != null} ? 'v-' + ${ans.verdict()} : '')">
+                        <header>
+                            <div class="model"><svg class="icon"><use href="#i-cpu"/></svg><span th:text="${ans.label()}">model</span></div>
+                            <div class="badges">
+                                <span class="badge-best" th:if="${ans.model() == result.best()}"><svg class="icon"><use href="#i-trophy"/></svg>Best</span>
+                                <span class="badge-fast" th:if="${ans.model() == result.fastest()}"><svg class="icon"><use href="#i-clock"/></svg>Fastest</span>
+                            </div>
+                        </header>
+                        <div class="answer-body">
+                            <div th:if="${ans.failed()}" class="alert alert-error"><svg class="icon"><use href="#i-alert"/></svg><div th:text="${ans.error()}">error</div></div>
+                            <div th:unless="${ans.failed()}" class="text-block answer-text" th:text="${ans.text()}">answer</div>
+                        </div>
+                        <footer th:unless="${ans.failed()}">
+                            <span class="metric"><svg class="icon"><use href="#i-clock"/></svg><span th:text="${#numbers.formatInteger(ans.latencyMs(),1,'COMMA')} + ' ms'">0 ms</span></span>
+                            <th:block th:if="${ans.score() != null}">
+                                <div class="scorebar" style="flex:1;min-width:100px"><div class="track"><div class="fill"
+                                     th:classappend="${ans.scorePercent() >= 80} ? 'ok' : (${ans.scorePercent() >= 40} ? 'warn' : 'bad')"
+                                     th:style="'width:' + ${ans.scorePercent()} + '%'"></div></div>
+                                    <span class="val" th:text="${ans.scorePercent()} + '%'">0%</span></div>
+                                <span class="pill" th:classappend="'pill-' + ${ans.verdict()}"
+                                      th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(ans.verdict(), '_', ' ')))}">Pass</span>
+                            </th:block>
+                        </footer>
+                    </article>
+                </div>
+            </th:block>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
+<script>
+    document.querySelectorAll('.examples .chip').forEach(chip => chip.addEventListener('click', () => {
+        document.getElementById('prompt').value = chip.dataset.prompt;
+        document.getElementById('expected').value = chip.dataset.expected || '';
+        document.getElementById('prompt').focus();
+    }));
+    document.getElementById('playground-form').addEventListener('submit', () => {
+        const button = document.getElementById('ask-btn');
+        button.disabled = true;
+        button.lastChild.textContent = 'Asking…';
+    });
+</script>
+</body>
+</html>

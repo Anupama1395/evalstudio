@@ -18,13 +18,19 @@ mark them PASS or FAIL and undo the decision. Results are shown in a leaderboard
 per-category charts and as a list of the questions where models disagree. Everything can be
 exported to CSV or a Markdown report.
 
+Two exploration pages sit on top of the results:
+- **Model arena**: two models head to head on the questions both answered: wins, ties, a win
+  bar per category, and the deciding questions with both answers side by side.
+- **Playground**: one prompt sent to several models at once, answers shown side by side with their
+  latency; add an expected answer and each one is scored with the same scorer and thresholds as a run.
+
 | | |
 |---|---|
 | Architecture | Modular monolith: 9 feature modules in **one** Spring Boot JAR |
 | Stack | Java 26, Spring Boot 4.2 (MVC, Data JPA, Validation), Thymeleaf, H2 (file), Chart.js 4, Gradle |
 | LLMs | Ollama (`llama3.2:3b`, `qwen2.5-coder:1.5b`) + a deterministic mock |
 | Design patterns | 16: 15 GoF + Null Object (see [docs/PATTERNS.md](docs/PATTERNS.md)) |
-| Tests | 105 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
+| Tests | 114 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
 | Refactoring | Three documented passes, tagged in Git (see [docs/REFACTORING.md](docs/REFACTORING.md)) |
 
 ## Documentation
@@ -70,7 +76,7 @@ To use another port: `./gradlew bootRun --args='--server.port=8081'`.
 
 ### Test
 ```bash
-./gradlew test          # 105 tests, no Ollama needed
+./gradlew test          # 114 tests, no Ollama needed
 ./gradlew ollamaTest    # 1 extra test that calls a real local Ollama
 ```
 
@@ -88,6 +94,8 @@ java -jar build/libs/demo-1.0.0.jar
 5. Click **Compare models** to see where the models disagree, then download the **Report** or **CSV**.
 6. **New evaluation** → *Open-ended (LLM judge)*, model *Mock model*, judge *Mock model* (or `llama3.2:3b`), rubric *Completeness* → **Start evaluation**. Open an answer to see the judge's score and reason. Run it again with *No judge*: every answer goes to review (Null Object).
 7. **Runs** has search, status and dataset filters; **Models** shows which models are reachable and the leaderboard.
+8. **Model arena** (sidebar, Insights): pick `llama3.2:3b` vs `mock`: who wins, by category, and the questions that decided it. **Swap** flips the sides.
+9. **Playground** (sidebar, Evaluate): click the *LIFO* example, tick every model, **Ask models**: the answers appear side by side, scored against *Stack*, with *Best* and *Fastest* badges.
 
 ## Configuration (`src/main/resources/application.properties`)
 | Property | Default | Meaning |
@@ -121,10 +129,11 @@ CSV header: `id,category,type,prompt,expected_answer,choices,test_code`
 | `v4-refactored` | Refactoring pass 2 on the new code (P2-1 to P2-4) |
 | `v5-judge` | LLM-as-judge with four more patterns; refactoring pass 3 (P3-1 to P3-5) |
 | `v6-ui` | Product-grade web UI: sidebar layout, search, filters and paging, Models page (P3-6) |
+| `v7-explore` | Model arena and Playground pages (P3-7) |
 | `part1-final` | **Final submission** (same commit as the latest version) |
 
 `git diff v1-generated v2-refactored` shows refactoring pass 1. `git diff v3-features v4-refactored` shows pass 2.
-`git diff v4-refactored v5-judge` shows pass 3 and the judge feature. `git diff v5-judge v6-ui` shows the UI rebuild.
+`git diff v4-refactored v5-judge` shows pass 3 and the judge feature. `git diff v5-judge v6-ui` shows the UI rebuild. `git diff v6-ui v7-explore` shows the arena and playground.
 
 ## Security note on code execution
 Model-generated Python runs in a separate `python3 -I` process, in a new temporary folder, with a

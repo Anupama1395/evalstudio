@@ -76,6 +76,13 @@ public class AnalyticsService {
             .toList();
     }
 
+    /** Model Arena: two models on the questions both answered in completed runs (or in one run). */
+    @Transactional(readOnly = true)
+    public HeadToHead headToHead(String modelA, String modelB, Long runId) {
+        return HeadToHead.of(modelA, modelB,
+            responses.findForModels(List.of(modelA, modelB), RunStatus.COMPLETED, runId));
+    }
+
     /** All completed runs together, best model first. */
     @Transactional(readOnly = true)
     public List<LeaderboardEntry> leaderboard() {

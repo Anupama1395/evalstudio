@@ -4,12 +4,14 @@ import com.example.demo.activity.ActivityEntry;
 import com.example.demo.activity.ActivityLogListener;
 import com.example.demo.analytics.AnalyticsService;
 import com.example.demo.analytics.Disagreement;
+import com.example.demo.analytics.HeadToHead;
 import com.example.demo.analytics.LeaderboardEntry;
 import com.example.demo.analytics.RunSummary;
 import com.example.demo.dataset.*;
 import com.example.demo.evaluation.*;
 import com.example.demo.evaluation.judge.JudgeRubric;
 import com.example.demo.evaluation.judge.RubricCatalog;
+import com.example.demo.evaluation.playground.PlaygroundService;
 import com.example.demo.export.ExportService;
 import com.example.demo.inference.ProviderInfo;
 import com.example.demo.inference.ProviderRegistry;
@@ -37,10 +39,12 @@ public class EvalStudioFacade {
     private final ExportService exports;
     private final ActivityLogListener activity;
     private final RubricCatalog rubrics;
+    private final PlaygroundService playground;
 
     public EvalStudioFacade(DatasetService datasets, RunService runs, ProviderRegistry providers,
                             ReviewService review, AnalyticsService analytics, ExportService exports,
-                            ActivityLogListener activity, RubricCatalog rubrics) {
+                            ActivityLogListener activity, RubricCatalog rubrics,
+                            PlaygroundService playground) {
         this.datasets = datasets;
         this.runs = runs;
         this.providers = providers;
@@ -49,6 +53,7 @@ public class EvalStudioFacade {
         this.exports = exports;
         this.activity = activity;
         this.rubrics = rubrics;
+        this.playground = playground;
     }
 
     // ---- Dashboard
@@ -82,6 +87,9 @@ public class EvalStudioFacade {
     public List<ProviderInfo> providers() { return providers.providers(); }
     public List<JudgeRubric> rubrics() { return rubrics.all(); }
     public boolean ollamaRunning() { return providers.ollamaRunning(); }
+    public PlaygroundService.Result askPlayground(String prompt, String expected, List<String> models) {
+        return playground.ask(prompt, expected, models);
+    }
 
     public EvaluationRun startRun(Long datasetId, List<String> models, Integer sampleSize, boolean useCache,
                                   String name) {
@@ -110,6 +118,7 @@ public class EvalStudioFacade {
     public ModelResponse response(Long responseId) { return runs.response(responseId); }
     public RunSummary summary(Long runId) { return analytics.summarize(runId); }
     public List<Disagreement> disagreements(Long runId) { return analytics.disagreements(runId); }
+    public HeadToHead headToHead(String modelA, String modelB, Long runId) { return analytics.headToHead(modelA, modelB, runId); }
 
     // ---- Review
     public List<ModelResponse> reviewQueue(Long runId) { return review.queue(runId); }
