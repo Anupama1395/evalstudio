@@ -262,6 +262,18 @@ The arena's head-to-head logic is a pure static function, `HeadToHead.of(modelA,
 fed by one fetch-joined query (`findForModels`), so it needs no database to test. `HeadToHeadTest`
 (3), `PlaygroundServiceTest` (4) and two acceptance tests cover it. `./gradlew test`: 114/114.
 
+### P3-8. A hook instead of a second pipeline for parallel runs (tag `v8-parallel`)
+Running models in parallel could have meant a copy of `EvaluationPipeline.execute()` with threads in
+it. Instead, **Extract Method** moved the per-model question loop into `evaluateModel(...)`, and the
+loop over models became a Template Method **hook**, `forEachModel(run, evaluateModel)`, sequential by
+default. `LlmEvaluationPipeline` overrides it and passes the work to a new `ModelRunner`: a bounded,
+shared thread pool (`evalstudio.parallel.max-models`) that keeps results in model order and rethrows a
+task's exception. The Playground uses the same `ModelRunner`, so both features share one pool and one
+policy. Before turning it on, every shared collaborator was checked: `JudgeProxy` is synchronized,
+`ResponseCache` is a synchronized map, the progress counter is an atomic `UPDATE`, and each Python
+check gets its own temporary folder. `ModelRunnerTest` (3), `ParallelPipelineTest` (2, a latch proves
+the models really overlap), `RunRequestTest` and two acceptance tests cover it. `./gradlew test`: 122/122.
+
 ## How the final code works, request to response
 See [architecture.md §3](architecture.md#3-request-to-response-starting-a-run) and the sequence
 diagrams [06](uml/06-sequence-start-run.png) and [07](uml/07-sequence-review-undo.png).

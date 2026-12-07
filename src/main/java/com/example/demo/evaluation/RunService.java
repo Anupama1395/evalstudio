@@ -67,10 +67,12 @@ public class RunService {
             ? dataset.getName() + " - " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d HH:mm"))
             : request.name().strip();
 
-        EvaluationRun run = runs.save(new EvaluationRun(dataset, name, models,
+        EvaluationRun draft = new EvaluationRun(dataset, name, models,
             selected.stream().map(Question::getId).toList(), request.useCache(),
             judge, judge == null ? null : rubricKey(request.judgeRubric()),
-            judge == null ? null : request.judgeInstructions()));
+            judge == null ? null : request.judgeInstructions());
+        draft.runModelsInParallel(request.parallelModels() && models.size() > 1);
+        EvaluationRun run = runs.save(draft);
         executor.submit(run.getId());
         return run;
     }

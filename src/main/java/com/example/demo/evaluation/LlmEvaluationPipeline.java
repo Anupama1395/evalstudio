@@ -8,6 +8,7 @@ import com.example.demo.evaluation.scoring.ScorerFactory;
 import com.example.demo.inference.LLMProvider;
 import com.example.demo.inference.PromptBuilder;
 import com.example.demo.inference.ProviderRegistry;
+import java.util.function.Consumer;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
@@ -23,11 +24,12 @@ public class LlmEvaluationPipeline extends EvaluationPipeline {
     private final CancellationRegistry cancellations;
     private final ApplicationEventPublisher events;
     private final JudgeFactory judges;
+    private final ModelRunner modelRunner;
 
     public LlmEvaluationPipeline(ProviderRegistry providers, PromptBuilder prompts, ScorerFactory scorers,
                                  VerdictPolicy verdicts, ModelResponseRepository responses,
                                  CancellationRegistry cancellations, ApplicationEventPublisher events,
-                                 JudgeFactory judges) {
+                                 JudgeFactory judges, ModelRunner modelRunner) {
         this.providers = providers;
         this.prompts = prompts;
         this.scorers = scorers;
@@ -36,6 +38,21 @@ public class LlmEvaluationPipeline extends EvaluationPipeline {
         this.cancellations = cancellations;
         this.events = events;
         this.judges = judges;
+        this.modelRunner = modelRunner;
+    }
+
+    /**
+     * With "run models in parallel", each model's loop runs on its own thread of the shared
+     * ModelRunner pool. What the loops share is thread-safe: responses are saved in their own
+     * transactions, the progress counter is one atomic UPDATE, the judge proxy is synchronized,
+     * the response cache is a synchronized map, and each Python check gets its own temp folder.
+     */
+    @Override
+    protected void forEachModel(EvaluationRun run, Consumer<String> evaluateModel) {
+        modelRunner.map(run.getModelNames(), run.isParallelModels(), model -> {
+            evaluateModel.accept(model);
+            return model;
+        });
     }
 
     @Override

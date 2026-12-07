@@ -39,6 +39,8 @@ public class EvaluationRun {
     private List<Long> questionIds = new ArrayList<>();
 
     private boolean useCache;
+    /** Ask the models at the same time instead of one after another (null in runs saved before this option). */
+    private Boolean parallelModels;
     private int totalTasks;
     private int completedTasks;
 
@@ -99,6 +101,10 @@ public class EvaluationRun {
     public List<String> getModelNames() { return modelNames; }
     public List<Long> getQuestionIds() { return questionIds; }
     public boolean isUseCache() { return useCache; }
+    public boolean isParallelModels() { return Boolean.TRUE.equals(parallelModels); }
+
+    /** Set before the run is saved; a run's scheduling never changes once it is queued. */
+    public void runModelsInParallel(boolean parallel) { this.parallelModels = parallel; }
     public int getTotalTasks() { return totalTasks; }
     public int getCompletedTasks() { return completedTasks; }
     public LocalDateTime getCreatedAt() { return createdAt; }

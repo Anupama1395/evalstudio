@@ -24,6 +24,12 @@ class RunRequestTest {
     }
 
     @Test
+    void parallelSchedulingIsOffUnlessAsked() {
+        assertFalse(RunRequest.builder().dataset(1L).models(List.of("mock")).build().parallelModels());
+        assertTrue(RunRequest.builder().dataset(1L).models(List.of("mock", "x")).parallelModels(true).build().parallelModels());
+    }
+
+    @Test
     void builderRemovesBlankAndDuplicateModels() {
         RunRequest r = RunRequest.builder().dataset(1L).models(Arrays.asList("mock", "", null, "mock")).build();
         assertEquals(List.of("mock"), r.models());

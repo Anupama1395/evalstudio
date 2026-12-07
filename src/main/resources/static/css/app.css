@@ -398,3 +398,7 @@ details[open] > summary { margin-bottom: 8px; }
 .answer-card > footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface-2); }
 .metric { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .metric .icon { width: 14px; height: 14px; color: var(--text-3); }
+.toggle-row + .toggle-row { margin-top: 14px; }
+.results-head .timing { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.results-head .timing .icon { width: 14px; height: 14px; color: var(--text-3); }
+.playground-form .form-footer .toggle-row { flex: 1; }

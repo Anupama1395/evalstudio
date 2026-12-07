@@ -59,6 +59,7 @@ called as dependencies; they are not separate services of EvalStudio.
 | FR23 | Limit the number of judge calls per run | `JudgeProxy`, `evalstudio.judge.max-calls-per-run` |
 | FR24 | Model arena: compare two models head to head on their shared questions (wins, ties, per category, deciding questions), across all runs or one run | `HeadToHead`, `arena.html` |
 | FR25 | Playground: send one prompt to up to six models, show the answers side by side with latency, and score them when an expected answer is given; nothing is saved | `PlaygroundService`, `playground.html` |
+| FR26 | Run the selected models in parallel (opt-in per run and in the Playground), at most `evalstudio.parallel.max-models` at once, keeping results in model order; the run page shows how it was scheduled | `ModelRunner`, `EvaluationPipeline.forEachModel`, `run-new.html`, `run.html` |
 
 ## 4. Non-functional requirements
 
@@ -68,11 +69,11 @@ called as dependencies; they are not separate services of EvalStudio.
 | NFR2 | Persistence survives restarts | H2 file database in `./data` |
 | NFR3 | Repeatable results | temperature 0, fixed seed, fixed-seed sampling, deterministic mock |
 | NFR4 | Responsive UI during long runs | Background worker thread + polling |
-| NFR5 | Runs on an 8 GB laptop | One worker thread; one model at a time; small models |
+| NFR5 | Runs on an 8 GB laptop | One run at a time; models one after another by default (parallel is opt-in and capped at 3); small models |
 | NFR6 | Robust to model failures | Retry decorator; failures recorded per answer, never crash a run |
 | NFR7 | Safe handling of untrusted code (demo level) | Separate process, `-I` isolated mode, temp folder, minimal env, timeout, output limit |
 | NFR8 | Maintainability | Feature modules, Facade, patterns, 2 refactoring passes |
-| NFR9 | Testability | 114 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
+| NFR9 | Testability | 122 automated tests; no LLM needed for the default test run (the mock model also acts as a deterministic judge) |
 | NFR10 | Configurable without recompiling | `application.properties` with Singleton fallbacks |
 | NFR11 | Bounded cost of AI grading | Judge created lazily and limited to a call budget per run (Proxy) |
 | NFR12 | Usability | Sidebar navigation on every page; search, filters and paging on runs, datasets and answers; live progress; clear empty, loading and error states |

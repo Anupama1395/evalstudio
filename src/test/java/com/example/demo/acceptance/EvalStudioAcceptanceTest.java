@@ -256,6 +256,23 @@ class EvalStudioAcceptanceTest {
         assertTrue(html("/arena?a=mock&b=mock").contains("Pick two different models."));
     }
 
+    // ---------- UC: run the models in parallel ----------
+
+    @Test
+    void givenParallelChosen_whenRunFinishes_thenEveryAnswerIsSavedAndTheRunPageSaysSo() throws Exception {
+        var request = post("/runs").param("datasetId", datasetId("Quick Check (5 questions)").toString())
+            .param("models", "mock").param("parallelModels", "true");
+        String location = mvc.perform(request).andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+        Long runId = Long.valueOf(location.substring(location.lastIndexOf('/') + 1));
+
+        EvaluationRun run = awaitFinished(runId);
+        assertEquals(RunStatus.COMPLETED, run.getStatus());
+        assertEquals(5, runs.responses(runId).size());
+        assertFalse(run.isParallelModels(), "a single model has nothing to run in parallel with");
+        assertTrue(html("/runs/" + runId).contains("Sequential: one model after another"));
+        assertTrue(html("/runs/new").contains("Run models in parallel"));
+    }
+
     // ---------- UC: try one prompt on several models in the Playground ----------
 
     @Test
@@ -270,6 +287,13 @@ class EvalStudioAcceptanceTest {
         assertTrue(page.contains("Stack"));
         assertTrue(page.contains("100%"));
         assertTrue(page.contains("This model is not available right now"));
+
+        String parallel = mvc.perform(post("/playground").locale(Locale.US)
+                .param("prompt", "Which data structure works in LIFO order?")
+                .param("models", "mock", "ollama:llama3.2:3b").param("parallel", "true"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(parallel.contains("in parallel"));
+        assertTrue(parallel.contains("Stack"));
 
         String empty = mvc.perform(post("/playground").param("prompt", " ").param("models", "mock"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

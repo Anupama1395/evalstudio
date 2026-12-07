@@ -151,8 +151,9 @@ does not change. Each algorithm is unit-tested on its own.
 model, time it, score it, record it), while the individual steps can vary.
 
 **Where.** `evaluation/EvaluationPipeline.execute()` is `final` and calls the abstract steps
-`createProvider`, `buildPrompt`, `score` and `record`, plus the hook `isCancelled`.
-`LlmEvaluationPipeline` implements them. `export/ReportExporter.export()` is a second template:
+`createProvider`, `buildPrompt`, `score` and `record`, plus the hooks `isCancelled` and
+`forEachModel`. `LlmEvaluationPipeline` implements them; its `forEachModel` hands the per-model loop to
+`ModelRunner`, so models can run in parallel without changing the template. `export/ReportExporter.export()` is a second template:
 header, one entry per response, then a footer hook. `CsvExporter` and `MarkdownExporter` fill it in.
 
 **Why this pattern.** The algorithm's skeleton is written once and cannot be broken by a

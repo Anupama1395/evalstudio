@@ -20,7 +20,7 @@ Diagrams: [component](uml/02-component.png) · [deployment](uml/11-deployment.pn
 |---|---|---|---|
 | `dataset` | Parse, validate, store and query datasets | `DatasetService` | `dataset`, `question` |
 | `inference` | Talk to models: factories, Ollama adapter, decorators, prompts | `ProviderRegistry`, `PromptBuilder` | (in-memory cache) |
-| `evaluation` | Runs: lifecycle (State), background execution, pipeline, scoring, verdicts, LLM judge (`evaluation/judge`), Playground (`evaluation/playground`) | `RunService`, `PlaygroundService` | `evaluation_run`, `model_response` |
+| `evaluation` | Runs: lifecycle (State), background execution, pipeline, scoring, verdicts, LLM judge (`evaluation/judge`), Playground (`evaluation/playground`), parallel model scheduling (`ModelRunner`) | `RunService`, `PlaygroundService` | `evaluation_run`, `model_response` |
 | `review` | Human decisions with undo and audit | `ReviewService` | `review_decision` |
 | `analytics` | Summaries, leaderboard, disagreements, head to head (read only) | `AnalyticsService` | none |
 | `export` | CSV and Markdown reports | `ExportService` | none |
@@ -47,7 +47,8 @@ Diagram: [uml/06-sequence-start-run.png](uml/06-sequence-start-run.png)
    `RunExecutor.submit(runId)`. The browser is redirected to `/runs/{id}` straight away.
 5. On the single `evalstudio-runner` thread, `RunExecutor` marks the run RUNNING and calls
    `EvaluationPipeline.execute(run, questions)`, the Template Method.
-6. For each model, `ProviderRegistry.create` uses a **Factory Method** subclass to build the
+6. For each model (one after another, or on the `ModelRunner` pool when the run has *parallel models*
+   on; the `forEachModel` hook decides), `ProviderRegistry.create` uses a **Factory Method** subclass to build the
    provider and wraps it in **Decorators** (cache, then retry, then logging, then the real
    provider; `OllamaAdapter` is an **Adapter**).
 7. For each question: build the prompt, call the model and time it, pick the scorer
@@ -63,6 +64,12 @@ Diagram: [uml/06-sequence-start-run.png](uml/06-sequence-start-run.png)
 ## 4. Concurrency and consistency decisions
 - **One worker thread.** Runs are queued and never compete for the laptop's memory. This also
   makes progress counting simple.
+- **Parallel models are opt-in and bounded.** Inside one run, models answer one after another by
+  default. With *Run models in parallel*, `ModelRunner` (a fixed pool of `evalstudio.parallel.max-models`
+  daemon threads, default 3) runs each model's question loop in its own thread. This is safe because
+  everything the threads share is thread safe: the progress counter is an UPDATE statement, each
+  answer is saved in its own transaction, `JudgeProxy` is synchronized (the judge budget stays exact),
+  `ResponseCache` is a synchronized map, and every Python check runs in its own temporary folder.
 - **UPDATE statements for status and progress.** The worker holds a detached copy of the run.
   Saving that copy would overwrite the counter with stale values, so `markStarted`,
   `incrementCompleted` and `markFinished` are JPQL updates.

@@ -4,6 +4,7 @@ import com.example.demo.dataset.Question;
 import com.example.demo.evaluation.scoring.ScoringContext;
 import com.example.demo.inference.LLMProvider;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Design pattern: Template Method.
@@ -12,35 +13,45 @@ import java.util.List;
  * (for each model, for each question: check cancel, build prompt, call model, time it,
  * score it, record it). Subclasses fill in the individual steps.
  * The method is final so no subclass can change the order.
+ * <p>
+ * The {@link #forEachModel} hook decides only how the per-model loops are scheduled: one model
+ * after another by default, or several at the same time. The steps inside each model's loop
+ * stay fixed either way.
  */
 public abstract class EvaluationPipeline {
 
     public final void execute(EvaluationRun run, List<Question> questions) {
         ScoringContext context = createScoringContext(run);
-        for (String model : run.getModelNames()) {
-            LLMProvider provider = createProvider(model, run.isUseCache());
+        forEachModel(run, model -> evaluateModel(run, model, questions, context));
+    }
 
-            for (Question question : questions) {
-                if (isCancelled(run.getId())) {
-                    return;
-                }
-                String prompt = buildPrompt(question);
-
-                long start = System.nanoTime();
-                String answer;
-                String error = null;
-                try {
-                    answer = provider.generate(prompt);
-                } catch (RuntimeException e) {
-                    answer = "";
-                    error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                }
-                long latencyMs = (System.nanoTime() - start) / 1_000_000;
-
-                ScoreResult score = error == null ? score(question, answer, context) : ScoreResult.providerError(error);
-                record(run, question, model, answer, latencyMs, error, score);
+    private void evaluateModel(EvaluationRun run, String model, List<Question> questions, ScoringContext context) {
+        LLMProvider provider = createProvider(model, run.isUseCache());
+        for (Question question : questions) {
+            if (isCancelled(run.getId())) {
+                return;
             }
+            String prompt = buildPrompt(question);
+
+            long start = System.nanoTime();
+            String answer;
+            String error = null;
+            try {
+                answer = provider.generate(prompt);
+            } catch (RuntimeException e) {
+                answer = "";
+                error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            }
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+
+            ScoreResult score = error == null ? score(question, answer, context) : ScoreResult.providerError(error);
+            record(run, question, model, answer, latencyMs, error, score);
         }
+    }
+
+    /** Hook: how the per-model loops are scheduled. Default: one model after another. */
+    protected void forEachModel(EvaluationRun run, Consumer<String> evaluateModel) {
+        run.getModelNames().forEach(evaluateModel);
     }
 
     protected abstract LLMProvider createProvider(String model, boolean useCache);

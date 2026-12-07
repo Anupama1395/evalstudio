@@ -26,6 +26,7 @@
                         <span th:if="${run.hasJudge()}"><svg class="icon"><use href="#i-scale"/></svg>
                             <span th:text="'Judge: ' + ${#strings.replace(run.judgeModel, 'ollama:', '')} + ' · ' + ${run.judgeRubric}">Judge</span></span>
                         <span th:if="${run.useCache}"><svg class="icon"><use href="#i-layers"/></svg>Cached answers reused</span>
+                        <span th:if="${run.parallelModels}"><svg class="icon"><use href="#i-activity"/></svg>Models ran in parallel</span>
                     </div>
                 </div>
                 <div class="actions">
@@ -124,6 +125,7 @@
                             <dt>Dataset</dt><dd><a th:href="@{/datasets/{id}(id=${run.dataset.id})}" th:text="${datasetName}">Dataset</a></dd>
                             <dt>Models</dt><dd th:text="${#strings.listJoin(run.modelNames, ', ')}">models</dd>
                             <dt>Questions</dt><dd th:text="${run.questionIds.size()}">0</dd>
+                            <dt>Scheduling</dt><dd th:text="${run.parallelModels} ? 'Parallel: the models answered at the same time' : 'Sequential: one model after another'">Sequential</dd>
                             <dt>Answer cache</dt><dd th:text="${run.useCache} ? 'Reuse earlier answers to the same prompt' : 'Off: every answer is fresh'">Off</dd>
                             <dt>Judge</dt><dd th:text="${run.hasJudge()} ? ${run.judgeModel} + ' with the ' + ${run.judgeRubric} + ' rubric' : 'None: open-ended answers go to human review'">None</dd>
                             <th:block th:if="${run.judgeInstructions != null and !run.judgeInstructions.isBlank()}">

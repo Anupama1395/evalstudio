@@ -108,6 +108,19 @@ The dashboard and the New run page show each model as Available or Unavailable, 
 - **Alternative flows:**
   - empty or too long prompt, no model or more than six: an error is shown and nothing is sent;
   - a model is not running or fails: its card shows the error and the other models still answer.
+  - *Ask at the same time* is ticked (the default): the models answer in parallel (UC14) and the page
+    shows the time waited next to the time one after another would have taken.
+
+## UC14 Run models in parallel
+- **Actor:** ML Engineer
+- **Main flow:** on *New evaluation* the Engineer picks two or more models, ticks *Run models in
+  parallel* and starts the run. Up to `evalstudio.parallel.max-models` models answer the questions at
+  the same time, each in its own thread; progress counts every answer; when all models are done the run
+  completes. The run page shows *Scheduling: Parallel*.
+- **Alternative flows:**
+  - only one model is picked: the option has no effect and the run is recorded as sequential;
+  - one model fails on a question: that answer is recorded as an error and the others continue (as in UC3);
+  - the run is cancelled: every model stops at its next question (UC11).
 
 ## UC11 Cancel a run
 - **Actor:** ML Engineer

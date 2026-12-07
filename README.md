@@ -24,13 +24,18 @@ Two exploration pages sit on top of the results:
 - **Playground**: one prompt sent to several models at once, answers shown side by side with their
   latency; add an expected answer and each one is scored with the same scorer and thresholds as a run.
 
+Models can also be run **in parallel**: tick *Run models in parallel* on the New evaluation page (or
+*Ask at the same time* in the Playground) and up to three models answer at once on a bounded thread
+pool, instead of one after another. The run page says which way it ran; the Playground shows how long
+you waited and how long one after another would have taken.
+
 | | |
 |---|---|
 | Architecture | Modular monolith: 9 feature modules in **one** Spring Boot JAR |
 | Stack | Java 26, Spring Boot 4.2 (MVC, Data JPA, Validation), Thymeleaf, H2 (file), Chart.js 4, Gradle |
 | LLMs | Ollama (`llama3.2:3b`, `qwen2.5-coder:1.5b`) + a deterministic mock |
 | Design patterns | 16: 15 GoF + Null Object (see [docs/PATTERNS.md](docs/PATTERNS.md)) |
-| Tests | 114 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
+| Tests | 122 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
 | Refactoring | Three documented passes, tagged in Git (see [docs/REFACTORING.md](docs/REFACTORING.md)) |
 
 ## Documentation
@@ -76,7 +81,7 @@ To use another port: `./gradlew bootRun --args='--server.port=8081'`.
 
 ### Test
 ```bash
-./gradlew test          # 114 tests, no Ollama needed
+./gradlew test          # 122 tests, no Ollama needed
 ./gradlew ollamaTest    # 1 extra test that calls a real local Ollama
 ```
 
@@ -96,6 +101,7 @@ java -jar build/libs/demo-1.0.0.jar
 7. **Runs** has search, status and dataset filters; **Models** shows which models are reachable and the leaderboard.
 8. **Model arena** (sidebar, Insights): pick `llama3.2:3b` vs `mock`: who wins, by category, and the questions that decided it. **Swap** flips the sides.
 9. **Playground** (sidebar, Evaluate): click the *LIFO* example, tick every model, **Ask models**: the answers appear side by side, scored against *Stack*, with *Best* and *Fastest* badges.
+10. **New evaluation** with two or more models, tick **Run models in parallel** → the run finishes sooner and its page shows *Scheduling: Parallel*. In the **Playground**, *Ask at the same time* (on by default) shows the time you waited next to the time one model after another would take.
 
 ## Configuration (`src/main/resources/application.properties`)
 | Property | Default | Meaning |
@@ -107,6 +113,7 @@ java -jar build/libs/demo-1.0.0.jar
 | `evalstudio.verdict.pass-threshold` / `fail-threshold` | `0.8` / `0.4` | Score ≥ pass → PASS, < fail → FAIL, otherwise NEEDS_REVIEW |
 | `evalstudio.python.timeout-seconds` | `5` | Kill code that runs longer than this |
 | `evalstudio.judge.max-calls-per-run` | `200` | Most judge calls one run may make (JudgeProxy) |
+| `evalstudio.parallel.max-models` | `3` | Most models that answer at the same time when parallel runs are on (`ModelRunner` thread pool) |
 
 ## Dataset format
 CSV header: `id,category,type,prompt,expected_answer,choices,test_code`
@@ -130,10 +137,11 @@ CSV header: `id,category,type,prompt,expected_answer,choices,test_code`
 | `v5-judge` | LLM-as-judge with four more patterns; refactoring pass 3 (P3-1 to P3-5) |
 | `v6-ui` | Product-grade web UI: sidebar layout, search, filters and paging, Models page (P3-6) |
 | `v7-explore` | Model arena and Playground pages (P3-7) |
+| `v8-parallel` | Run models in parallel, in runs and the Playground (P3-8) |
 | `part1-final` | **Final submission** (same commit as the latest version) |
 
 `git diff v1-generated v2-refactored` shows refactoring pass 1. `git diff v3-features v4-refactored` shows pass 2.
-`git diff v4-refactored v5-judge` shows pass 3 and the judge feature. `git diff v5-judge v6-ui` shows the UI rebuild. `git diff v6-ui v7-explore` shows the arena and playground.
+`git diff v4-refactored v5-judge` shows pass 3 and the judge feature. `git diff v5-judge v6-ui` shows the UI rebuild. `git diff v6-ui v7-explore` shows the arena and playground. `git diff v7-explore v8-parallel` shows parallel runs.
 
 ## Security note on code execution
 Model-generated Python runs in a separate `python3 -I` process, in a new temporary folder, with a

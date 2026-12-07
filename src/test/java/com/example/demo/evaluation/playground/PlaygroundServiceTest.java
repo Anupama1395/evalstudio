@@ -1,5 +1,6 @@
 package com.example.demo.evaluation.playground;
 
+import com.example.demo.evaluation.ModelRunner;
 import com.example.demo.evaluation.Verdict;
 import com.example.demo.evaluation.VerdictPolicy;
 import com.example.demo.evaluation.scoring.ShortAnswerScorer;
@@ -9,6 +10,7 @@ import com.example.demo.inference.ResponseCache;
 import com.example.demo.shared.EvalStudioException;
 import com.example.demo.shared.EvalStudioProperties;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,9 +23,28 @@ class PlaygroundServiceTest {
         @Override public List<String> installedModels() { throw new IllegalStateException("connection refused"); }
     }
 
+    private final ModelRunner runner = new ModelRunner(EvalStudioProperties.defaults());
     private final PlaygroundService playground = new PlaygroundService(
         new ProviderRegistry(new OfflineOllama(), new ResponseCache(), EvalStudioProperties.defaults()),
-        new ShortAnswerScorer(), new VerdictPolicy(EvalStudioProperties.defaults()));
+        new ShortAnswerScorer(), new VerdictPolicy(EvalStudioProperties.defaults()), runner);
+
+    @AfterEach
+    void stop() {
+        runner.shutdown();
+    }
+
+    @Test
+    void inParallel_theAnswersStillComeBackInTheChosenOrder() {
+        PlaygroundService.Result result = playground.ask("Which data structure works in LIFO order?", "Stack",
+            List.of("ollama:llama3.2:3b", "mock"), true);
+
+        assertTrue(result.parallel());
+        assertEquals(List.of("ollama:llama3.2:3b", "mock"),
+            result.answers().stream().map(PlaygroundService.Answer::model).toList());
+        assertTrue(result.answers().get(0).failed());
+        assertEquals(Verdict.PASS, result.answers().get(1).verdict());
+        assertTrue(result.totalMs() >= 0);
+    }
 
     @Test
     void givenAnExpectedAnswer_theAnswerIsScored() {

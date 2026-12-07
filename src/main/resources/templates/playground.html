@@ -52,7 +52,11 @@
                     </div>
                 </div>
                 <div class="form-footer">
-                    <span class="muted small">Models answer one after another; local models can take a few seconds each.</span>
+                    <label class="toggle-row" for="parallel">
+                        <input type="checkbox" id="parallel" name="parallel" value="true" th:checked="${parallel}">
+                        <span><strong>Ask at the same time</strong>
+                            <span class="help" style="display:block;margin-top:2px" th:text="'Up to ' + ${maxParallel} + ' models answer at once. Untick to ask them one after another.'">Up to 3 at once.</span></span>
+                    </label>
                     <button type="submit" id="ask-btn"><svg class="icon"><use href="#i-play"/></svg>Ask models</button>
                 </div>
             </form>
@@ -65,6 +69,13 @@
                 <div class="results-head">
                     <h2>Answers</h2>
                     <span class="muted small" th:text="${result.answers().size()} + (${result.answers().size() == 1} ? ' model' : ' models')">2 models</span>
+                    <span class="timing" th:if="${result.answers().size() > 1}">
+                        <svg class="icon"><use href="#i-clock"/></svg>
+                        <span>Waited <b th:text="${#numbers.formatInteger(result.totalMs(),1,'COMMA')} + ' ms'">0 ms</b></span>
+                        <span class="muted" th:if="${result.parallel()}"
+                              th:text="'in parallel · one after another would take about ' + ${#numbers.formatInteger(result.sequentialMs(),1,'COMMA')} + ' ms'">in parallel</span>
+                        <span class="muted" th:unless="${result.parallel()}">one model after another</span>
+                    </span>
                 </div>
                 <div class="answer-grid">
                     <article class="card answer-card" th:each="ans : ${result.answers()}"

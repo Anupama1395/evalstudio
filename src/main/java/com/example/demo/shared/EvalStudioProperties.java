@@ -8,13 +8,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Any value that is not set falls back to the AppConfig singleton.
  */
 @ConfigurationProperties(prefix = "evalstudio")
-public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python, Judge judge, Boolean seedSamples) {
+public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python, Judge judge, Parallel parallel,
+                                   Boolean seedSamples) {
 
     public EvalStudioProperties {
         ollama = ollama != null ? ollama : new Ollama(null, null, 0, null, null, 0, 0, 0);
         verdict = verdict != null ? verdict : new Verdict(0, 0);
         python = python != null ? python : new Python(null, 0, 0);
         judge = judge != null ? judge : new Judge(0);
+        parallel = parallel != null ? parallel : new Parallel(0);
         seedSamples = seedSamples == null || seedSamples;
     }
 
@@ -58,9 +60,16 @@ public record EvalStudioProperties(Ollama ollama, Verdict verdict, Python python
         }
     }
 
+    /** How many models may answer at the same time when a run or the Playground asks them in parallel. */
+    public record Parallel(int maxModels) {
+        public Parallel {
+            maxModels = maxModels > 0 ? maxModels : 3;
+        }
+    }
+
     /** Defaults only; used by unit tests that run without Spring. */
     public static EvalStudioProperties defaults() {
-        return new EvalStudioProperties(null, null, null, null, null);
+        return new EvalStudioProperties(null, null, null, null, null, null);
     }
 
     private static boolean isBlank(String s) {

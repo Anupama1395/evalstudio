@@ -60,24 +60,25 @@ public class PlaygroundController {
 
     @GetMapping("/playground")
     public String playground(Model model) {
-        return form(model, "", "", List.of("mock"));
+        return form(model, "", "", List.of("mock"), true);
     }
 
     @PostMapping("/playground")
     public String ask(@RequestParam(defaultValue = "") String prompt,
                       @RequestParam(value = "expected", defaultValue = "") String expected,
-                      @RequestParam(value = "models", required = false) List<String> models, Model model) {
+                      @RequestParam(value = "models", required = false) List<String> models,
+                      @RequestParam(value = "parallel", defaultValue = "false") boolean parallel, Model model) {
         List<String> chosen = models == null ? List.of() : models;
-        form(model, prompt, expected, chosen);
+        form(model, prompt, expected, chosen, parallel);
         try {
-            model.addAttribute("result", studio.askPlayground(prompt, expected, chosen));
+            model.addAttribute("result", studio.askPlayground(prompt, expected, chosen, parallel));
         } catch (EvalStudioException e) {
             model.addAttribute("error", e.getMessage());
         }
         return "playground";
     }
 
-    private String form(Model model, String prompt, String expected, List<String> chosen) {
+    private String form(Model model, String prompt, String expected, List<String> chosen, boolean parallel) {
         List<ProviderInfo> providers = studio.providers();
         model.addAttribute("active", "playground");
         model.addAttribute("providers", providers);
@@ -85,6 +86,8 @@ public class PlaygroundController {
         model.addAttribute("expected", expected);
         model.addAttribute("chosen", chosen);
         model.addAttribute("examples", EXAMPLES);
+        model.addAttribute("parallel", parallel);
+        model.addAttribute("maxParallel", studio.maxParallelModels());
         return "playground";
     }
 }

@@ -47,6 +47,7 @@ public class RunController {
         model.addAttribute("datasets", studio.datasetOverviews());
         model.addAttribute("providers", studio.providers());
         model.addAttribute("rubrics", studio.rubrics());
+        model.addAttribute("maxParallel", studio.maxParallelModels());
         model.addAttribute("selectedDataset", datasetId);
         return "run-new";
     }
@@ -56,13 +57,14 @@ public class RunController {
                         @RequestParam(value = "models", required = false) List<String> models,
                         @RequestParam(value = "sampleSize", required = false) Integer sampleSize,
                         @RequestParam(value = "useCache", defaultValue = "false") boolean useCache,
+                        @RequestParam(value = "parallelModels", defaultValue = "false") boolean parallelModels,
                         @RequestParam(value = "name", required = false) String name,
                         @RequestParam(value = "judgeModel", required = false) String judgeModel,
                         @RequestParam(value = "judgeRubric", required = false) String judgeRubric,
                         @RequestParam(value = "judgeInstructions", required = false) String judgeInstructions,
                         Model model) {
         try {
-            EvaluationRun run = studio.startRun(datasetId, models, sampleSize, useCache, name,
+            EvaluationRun run = studio.startRun(datasetId, models, sampleSize, useCache, parallelModels, name,
                 judgeModel, judgeRubric, judgeInstructions);
             return "redirect:/runs/" + run.getId();
         } catch (EvalStudioException | IllegalArgumentException e) {

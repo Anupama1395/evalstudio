@@ -50,7 +50,7 @@
                 </div>
 
                 <div class="form-section">
-                    <div class="section-title"><h2>Models</h2><p>Choose one or more. Models run one after another to keep memory use low.</p></div>
+                    <div class="section-title"><h2>Models</h2><p>Choose one or more. They run one after another unless you turn on parallel runs under Options.</p></div>
                     <div class="options">
                         <label th:each="p, s : ${providers}" class="option" th:classappend="${!p.available()} ? 'disabled'">
                             <input type="checkbox" name="models" th:id="'model-' + ${s.index}" th:value="${p.name()}"
@@ -101,6 +101,11 @@
                             <label for="name">Run name <span class="muted">(optional)</span></label>
                             <input id="name" type="text" name="name" placeholder="Defaults to the dataset name and time">
                         </div>
+                        <label class="toggle-row" for="parallelModels">
+                            <input type="checkbox" id="parallelModels" name="parallelModels" value="true">
+                            <span><strong>Run models in parallel</strong>
+                                <span class="help" style="display:block;margin-top:2px" th:text="'Ask the selected models at the same time (up to ' + ${maxParallel} + ' at once) instead of one after another. Finishes sooner with two or more models, but needs memory for all of them at once.'">Ask the models at the same time.</span></span>
+                        </label>
                         <label class="toggle-row" for="useCache">
                             <input type="checkbox" id="useCache" name="useCache" value="true">
                             <span><strong>Reuse cached answers</strong>

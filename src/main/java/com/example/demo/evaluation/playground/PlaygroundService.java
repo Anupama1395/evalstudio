@@ -1,5 +1,6 @@
 package com.example.demo.evaluation.playground;
 
+import com.example.demo.evaluation.ModelRunner;
 import com.example.demo.evaluation.ScoreResult;
 import com.example.demo.evaluation.Verdict;
 import com.example.demo.evaluation.VerdictPolicy;
@@ -8,7 +9,6 @@ import com.example.demo.inference.LLMProvider;
 import com.example.demo.inference.OllamaAdapter;
 import com.example.demo.inference.ProviderRegistry;
 import com.example.demo.shared.EvalStudioException;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -30,8 +30,17 @@ public class PlaygroundService {
         public Integer scorePercent() { return score == null ? null : (int) Math.round(score * 100); }
     }
 
-    public record Result(String prompt, String expected, List<Answer> answers) {
+    /**
+     * @param totalMs  how long the user waited for all the answers
+     * @param parallel whether the models were asked at the same time
+     */
+    public record Result(String prompt, String expected, List<Answer> answers, long totalMs, boolean parallel) {
         public boolean scored() { return expected != null; }
+
+        /** Time the same answers would have taken one after another (the sum of the latencies). */
+        public long sequentialMs() {
+            return answers.stream().mapToLong(Answer::latencyMs).sum();
+        }
 
         /** The quickest model that answered without an error. */
         public String fastest() {
@@ -53,14 +62,26 @@ public class PlaygroundService {
     private final ProviderRegistry providers;
     private final ShortAnswerScorer scorer;
     private final VerdictPolicy verdicts;
+    private final ModelRunner runner;
 
-    public PlaygroundService(ProviderRegistry providers, ShortAnswerScorer scorer, VerdictPolicy verdicts) {
+    public PlaygroundService(ProviderRegistry providers, ShortAnswerScorer scorer, VerdictPolicy verdicts,
+                             ModelRunner runner) {
         this.providers = providers;
         this.scorer = scorer;
         this.verdicts = verdicts;
+        this.runner = runner;
+    }
+
+    public int maxParallel() {
+        return runner.maxParallel();
     }
 
     public Result ask(String prompt, String expected, List<String> models) {
+        return ask(prompt, expected, models, false);
+    }
+
+    /** @param parallel ask the models at the same time (bounded by the shared ModelRunner pool) */
+    public Result ask(String prompt, String expected, List<String> models, boolean parallel) {
         String cleanPrompt = prompt == null ? "" : prompt.strip();
         if (cleanPrompt.isEmpty()) throw new EvalStudioException("Type a prompt to send to the models");
         if (cleanPrompt.length() > MAX_PROMPT) {
@@ -71,11 +92,10 @@ public class PlaygroundService {
         if (chosen.size() > MAX_MODELS) throw new EvalStudioException("Choose at most " + MAX_MODELS + " models");
         String cleanExpected = expected == null || expected.isBlank() ? null : expected.strip();
 
-        List<Answer> answers = new ArrayList<>();
-        for (String model : chosen) {           // one after another, like runs, to keep memory use low
-            answers.add(askOne(model, cleanPrompt, cleanExpected));
-        }
-        return new Result(cleanPrompt, cleanExpected, List.copyOf(answers));
+        long start = System.nanoTime();
+        List<Answer> answers = runner.map(chosen, parallel, model -> askOne(model, cleanPrompt, cleanExpected));
+        long totalMs = (System.nanoTime() - start) / 1_000_000;
+        return new Result(cleanPrompt, cleanExpected, answers, totalMs, parallel && chosen.size() > 1);
     }
 
     private Answer askOne(String model, String prompt, String expected) {

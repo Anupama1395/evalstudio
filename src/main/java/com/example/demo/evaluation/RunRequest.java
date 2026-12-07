@@ -14,6 +14,7 @@ public final class RunRequest {
     private final List<String> models;
     private final Integer sampleSize;
     private final boolean useCache;
+    private final boolean parallelModels;
     private final String name;
     private final String judgeModel;
     private final String judgeRubric;
@@ -24,6 +25,7 @@ public final class RunRequest {
         this.models = List.copyOf(b.models);
         this.sampleSize = b.sampleSize;
         this.useCache = b.useCache;
+        this.parallelModels = b.parallelModels;
         this.name = b.name;
         this.judgeModel = b.judgeModel;
         this.judgeRubric = b.judgeRubric;
@@ -38,6 +40,7 @@ public final class RunRequest {
     public List<String> models() { return models; }
     public Integer sampleSize() { return sampleSize; }
     public boolean useCache() { return useCache; }
+    public boolean parallelModels() { return parallelModels; }
     public String name() { return name; }
     /** Blank means no judge: OPEN_ENDED answers then go to human review. */
     public String judgeModel() { return judgeModel; }
@@ -49,6 +52,7 @@ public final class RunRequest {
         private List<String> models = List.of();
         private Integer sampleSize;
         private boolean useCache;
+        private boolean parallelModels;
         private String name;
         private String judgeModel;
         private String judgeRubric;
@@ -71,6 +75,11 @@ public final class RunRequest {
 
         public Builder useCache(boolean useCache) {
             this.useCache = useCache;
+            return this;
+        }
+
+        public Builder parallelModels(boolean parallelModels) {
+            this.parallelModels = parallelModels;
             return this;
         }
 

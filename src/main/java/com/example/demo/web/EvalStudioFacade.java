@@ -87,22 +87,28 @@ public class EvalStudioFacade {
     public List<ProviderInfo> providers() { return providers.providers(); }
     public List<JudgeRubric> rubrics() { return rubrics.all(); }
     public boolean ollamaRunning() { return providers.ollamaRunning(); }
-    public PlaygroundService.Result askPlayground(String prompt, String expected, List<String> models) {
-        return playground.ask(prompt, expected, models);
+    public PlaygroundService.Result askPlayground(String prompt, String expected, List<String> models, boolean parallel) {
+        return playground.ask(prompt, expected, models, parallel);
+    }
+
+    public int maxParallelModels() {
+        return playground.maxParallel();
     }
 
     public EvaluationRun startRun(Long datasetId, List<String> models, Integer sampleSize, boolean useCache,
                                   String name) {
-        return startRun(datasetId, models, sampleSize, useCache, name, null, null, null);
+        return startRun(datasetId, models, sampleSize, useCache, false, name, null, null, null);
     }
 
     public EvaluationRun startRun(Long datasetId, List<String> models, Integer sampleSize, boolean useCache,
-                                  String name, String judgeModel, String judgeRubric, String judgeInstructions) {
+                                  boolean parallelModels, String name, String judgeModel, String judgeRubric,
+                                  String judgeInstructions) {
         RunRequest request = RunRequest.builder()
             .dataset(datasetId)
             .models(models)
             .sampleSize(sampleSize)
             .useCache(useCache)
+            .parallelModels(parallelModels)
             .name(name)
             .judge(judgeModel, judgeRubric, judgeInstructions)
             .build();
