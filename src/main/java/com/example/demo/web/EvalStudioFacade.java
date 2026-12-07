@@ -59,6 +59,8 @@ public class EvalStudioFacade {
             review.pendingCount(), review.decisionCount());
     }
 
+    public long pendingReviewCount() { return review.pendingCount(); }
+
     public List<ActivityEntry> recentActivity() { return activity.recent(); }
     public List<LeaderboardEntry> leaderboard() { return analytics.leaderboard(); }
 

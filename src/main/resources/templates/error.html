@@ -1,15 +1,25 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Error')}"></head>
+<head th:replace="~{fragments :: head(${title != null ? title : 'Error'})}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <section class="panel">
-        <h1 th:text="${title != null ? title : 'Error'}">Error</h1>
-        <p class="error" th:text="${message != null ? message : 'Unexpected error'}">Unexpected error</p>
-        <p><a class="btn" th:href="@{/}">Back to dashboard</a></p>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar"><div class="crumbs"><span class="here" th:text="${title != null ? title : 'Error'}">Error</span></div></header>
+        <main class="content" style="max-width:640px;margin:0 auto;width:100%">
+            <section class="card empty-state" style="margin-top:40px">
+                <div class="icon-wrap" style="background:var(--bad-soft);color:var(--bad)"><svg><use href="#i-alert"/></svg></div>
+                <h3 th:text="${title != null ? title : 'Something went wrong'}">Error</h3>
+                <p th:text="${message != null ? message : 'An unexpected error occurred.'}">Unexpected error</p>
+                <div class="actions" style="justify-content:center">
+                    <a class="btn btn-secondary" href="javascript:history.back()">Go back</a>
+                    <a class="btn" th:href="@{/}">Overview</a>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

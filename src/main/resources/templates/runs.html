@@ -2,32 +2,85 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Runs')}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <div class="page-head">
-        <div><h1>Evaluation runs</h1><p class="subtitle">Every run is stored with all answers, scores and verdicts.</p></div>
-        <a class="btn" th:href="@{/runs/new}">New run</a>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Runs</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Evaluation runs</h1>
+                    <p class="lead">Every run keeps all answers, scores and verdicts, so results can be compared and audited later.</p>
+                </div>
+            </div>
+
+            <section class="card">
+                <form class="toolbar" method="get" th:action="@{/runs}">
+                    <div class="search">
+                        <svg class="icon"><use href="#i-search"/></svg>
+                        <label class="sr-only" for="q">Search runs</label>
+                        <input id="q" type="search" name="q" th:value="${filter.query()}" placeholder="Search by run, dataset or model">
+                    </div>
+                    <label class="sr-only" for="status">Status</label>
+                    <select id="status" name="status" onchange="this.form.submit()">
+                        <option value="">All statuses</option>
+                        <option th:each="st : ${statuses}" th:value="${st}" th:text="${st.label}" th:selected="${st == filter.status()}">Completed</option>
+                    </select>
+                    <label class="sr-only" for="datasetId">Dataset</label>
+                    <select id="datasetId" name="datasetId" onchange="this.form.submit()">
+                        <option value="">All datasets</option>
+                        <option th:each="d : ${datasets}" th:value="${d.id()}" th:text="${d.name()}" th:selected="${d.id() == filter.datasetId()}">Dataset</option>
+                    </select>
+                    <button class="btn-secondary" type="submit">Apply</button>
+                    <a class="btn btn-ghost" th:if="${filter.isActive()}" th:href="@{/runs}">Clear filters</a>
+                    <span class="spacer"></span>
+                    <span class="count" th:text="${page.total()} + ' of ' + ${totalRuns} + ' runs'">0 runs</span>
+                </form>
+
+                <div th:if="${page.isEmpty() and totalRuns == 0}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-play"/></svg></div>
+                    <h3>No runs yet</h3>
+                    <p>A run asks every selected model every question in a dataset, then scores each answer.</p>
+                    <a class="btn" th:href="@{/runs/new}">Start your first evaluation</a>
+                </div>
+                <div th:if="${page.isEmpty() and totalRuns > 0}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-search"/></svg></div>
+                    <h3>No runs match these filters</h3>
+                    <a class="btn btn-secondary" th:href="@{/runs}">Clear filters</a>
+                </div>
+
+                <div class="table-wrap" th:unless="${page.isEmpty()}">
+                    <table>
+                        <thead><tr><th>Run</th><th>Status</th><th>Progress</th><th>Models</th>
+                            <th class="num">Questions</th><th>Duration</th><th>Created</th></tr></thead>
+                        <tbody>
+                        <tr th:each="run : ${page.items()}">
+                            <td><a class="primary" th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}">Run</a>
+                                <div class="secondary"><span th:text="'#' + ${run.id}">#1</span> &middot;
+                                    <a class="muted" th:href="@{/datasets/{id}(id=${run.dataset.id})}" th:text="${run.dataset.name}">Dataset</a>
+                                    <span th:if="${run.hasJudge()}"> &middot; judged</span></div></td>
+                            <td><span class="pill" th:classappend="'pill-' + ${run.status}" th:text="${run.status.label}">Completed</span></td>
+                            <td style="min-width:150px">
+                                <div class="progress"><div class="progress-bar" th:style="'width:' + ${run.progressPercent} + '%'"></div></div>
+                                <div class="secondary" th:text="${run.completedTasks} + ' / ' + ${run.totalTasks}">0 / 0</div></td>
+                            <td><span class="tag" th:each="m : ${run.modelNames}" th:text="${#strings.replace(m, 'ollama:', '')}" style="margin:0 4px 4px 0">model</span></td>
+                            <td class="num" th:text="${run.questionIds.size()}">0</td>
+                            <td class="muted nowrap" th:text="${run.durationText}">-</td>
+                            <td class="muted nowrap" th:text="${#temporals.format(run.createdAt, 'MMM d · HH:mm')}">Dec 6</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <nav th:replace="~{fragments :: pagination(${page})}"></nav>
+            </section>
+        </main>
     </div>
-    <section class="panel">
-        <div th:if="${runs.isEmpty()}" class="empty">No runs yet.</div>
-        <table th:unless="${runs.isEmpty()}">
-            <thead><tr><th>#</th><th>Run</th><th>Dataset</th><th>Models</th><th class="num">Questions</th>
-                <th>Status</th><th>Progress</th><th>Created</th></tr></thead>
-            <tbody>
-            <tr th:each="run : ${runs}">
-                <td th:text="${run.id}"></td>
-                <td><a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}"></a></td>
-                <td th:text="${run.dataset.name}"></td>
-                <td><div th:each="m : ${run.modelNames}" th:text="${m}"></div></td>
-                <td class="num" th:text="${run.questionIds.size()}"></td>
-                <td><span class="badge" th:classappend="'badge-' + ${run.status}" th:text="${run.status}"></span></td>
-                <td th:text="${run.completedTasks} + ' / ' + ${run.totalTasks}"></td>
-                <td th:text="${#temporals.format(run.createdAt, 'MMM d, HH:mm')}"></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+</div>
+<div th:replace="~{fragments :: toast}"></div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

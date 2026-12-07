@@ -70,6 +70,11 @@ public enum RunStatus {
         return CancelAction.NOTHING_TO_CANCEL;
     }
 
+    /** Name for people, e.g. "Completed". */
+    public String getLabel() {
+        return name().charAt(0) + name().substring(1).toLowerCase(java.util.Locale.ROOT);
+    }
+
     public boolean canMoveTo(RunStatus next) {
         return nextStates().contains(next);
     }

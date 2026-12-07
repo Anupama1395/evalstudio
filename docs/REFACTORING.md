@@ -240,6 +240,16 @@ upgraded, the open-ended sample was seeded, the existing runs (24/24 and 16/16) 
 were intact, a judged run gave the same 2 PASS / 3 FAIL / 1 NEEDS_REVIEW, and a second start
 changed nothing. `./gradlew test`: 102/102.
 
+### P3-6. Paging and filtering out of the templates
+The rebuilt web UI needed search, filters and paging on three lists (runs, datasets, a run's answers).
+Writing that logic into each controller and template would have repeated the same arithmetic three
+times. Two small classes in `web/` hold it instead: `Page<T>` (clamps the page number, slices the
+list, builds page links that keep the current filters, and the page-number window with gaps) and
+`RunListFilter` (search by run, dataset or model name, plus status and dataset filters). One
+Thymeleaf fragment, `pagination(page)`, renders every pager. `NavigationModel` (`@ControllerAdvice`)
+gives every page the review-queue count for the sidebar, so no controller has to remember it.
+`ListPagingTest` covers both classes (3 tests). `./gradlew test`: 105/105.
+
 ## How the final code works, request to response
 See [architecture.md §3](architecture.md#3-request-to-response-starting-a-run) and the sequence
 diagrams [06](uml/06-sequence-start-run.png) and [07](uml/07-sequence-review-undo.png).

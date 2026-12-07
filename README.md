@@ -24,7 +24,7 @@ exported to CSV or a Markdown report.
 | Stack | Java 26, Spring Boot 4.2 (MVC, Data JPA, Validation), Thymeleaf, H2 (file), Chart.js 4, Gradle |
 | LLMs | Ollama (`llama3.2:3b`, `qwen2.5-coder:1.5b`) + a deterministic mock |
 | Design patterns | 16: 15 GoF + Null Object (see [docs/PATTERNS.md](docs/PATTERNS.md)) |
-| Tests | 102 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
+| Tests | 105 automated tests: unit, integration (JPA, HTTP adapter) and acceptance (end-to-end) |
 | Refactoring | Three documented passes, tagged in Git (see [docs/REFACTORING.md](docs/REFACTORING.md)) |
 
 ## Documentation
@@ -70,7 +70,7 @@ To use another port: `./gradlew bootRun --args='--server.port=8081'`.
 
 ### Test
 ```bash
-./gradlew test          # 102 tests, no Ollama needed
+./gradlew test          # 105 tests, no Ollama needed
 ./gradlew ollamaTest    # 1 extra test that calls a real local Ollama
 ```
 
@@ -81,12 +81,13 @@ java -jar build/libs/demo-1.0.0.jar
 ```
 
 ## Quick demo (2 minutes)
-1. **Datasets** → open *Python Coding* to see questions and their tests.
-2. **New run** → select *Python Coding*, tick *Mock model*, *llama3.2:3b* and *qwen2.5-coder:1.5b* → **Start evaluation**.
-3. Watch the live progress bar. When the run finishes, the charts and results appear.
-4. Click **Review flagged**. The mock's `binary_search` answer timed out (an infinite loop). Mark it FAIL with a note, then click **Undo** to show the Command pattern.
-5. Click **Compare models** to see where the models disagree, then **Export report**.
-6. **New run** → *Open-ended (LLM judge)*, model *Mock model*, judge *Mock model* (or `llama3.2:3b`), rubric *Completeness* → **Start evaluation**. Open an answer to see the judge's score and reason. Run it again with *No judge*: every answer goes to review (Null Object).
+1. **Datasets** → open *Python Coding* to see questions and their tests (filter by category or type).
+2. **New evaluation** (top right) → dataset *Python Coding*, tick *Mock model*, *llama3.2:3b* and *qwen2.5-coder:1.5b* → **Start evaluation**.
+3. Watch the live progress on the run page. When the run finishes, the results table and charts appear; the **Answers** tab lists every answer with filters and paging.
+4. Click **Review** (or **Review queue** in the sidebar). The mock's `binary_search` answer timed out (an infinite loop). Mark it **Fail** with a note, then click **Undo last decision** to show the Command pattern.
+5. Click **Compare models** to see where the models disagree, then download the **Report** or **CSV**.
+6. **New evaluation** → *Open-ended (LLM judge)*, model *Mock model*, judge *Mock model* (or `llama3.2:3b`), rubric *Completeness* → **Start evaluation**. Open an answer to see the judge's score and reason. Run it again with *No judge*: every answer goes to review (Null Object).
+7. **Runs** has search, status and dataset filters; **Models** shows which models are reachable and the leaderboard.
 
 ## Configuration (`src/main/resources/application.properties`)
 | Property | Default | Meaning |

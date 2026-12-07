@@ -2,72 +2,110 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Compare models')}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <div class="page-head">
-        <div>
-            <h1>Compare models</h1>
-            <p class="subtitle">Run: <a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}"></a></p>
-        </div>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><a th:href="@{/runs}">Runs</a><span class="sep">/</span>
+                <a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}">Run</a><span class="sep">/</span><span class="here">Compare</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Compare models</h1>
+                    <p class="lead">How the models in <a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}">this run</a>
+                        rank overall, by category, and on the questions where they disagree.</p>
+                </div>
+            </div>
+
+            <div class="alert alert-info" th:if="${summary.best() != null}">
+                <svg class="icon"><use href="#i-trophy"/></svg>
+                <div><strong th:text="${#strings.replace(summary.best().model(), 'ollama:', '')}">model</strong> leads this run with a pass rate of
+                    <strong th:text="${#numbers.formatDecimal(summary.best().passRate(),1,1)} + '%'">0%</strong>.</div>
+            </div>
+
+            <div class="grid grid-2">
+                <section class="card">
+                    <div class="card-header"><h2>Ranking</h2></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th style="width:48px">#</th><th>Model</th><th>Pass rate</th><th class="num">Avg latency</th><th class="num">Review</th></tr></thead>
+                            <tbody>
+                            <tr th:each="m, s : ${summary.models()}">
+                                <td><span class="rank" th:classappend="'rank-' + ${s.count}" th:text="${s.count}">1</span></td>
+                                <td class="primary" th:text="${#strings.replace(m.model(), 'ollama:', '')}">model</td>
+                                <td><div class="scorebar"><div class="track"><div class="fill"
+                                         th:classappend="${m.passRate() >= 80} ? 'ok' : (${m.passRate() >= 50} ? 'warn' : 'bad')"
+                                         th:style="'width:' + ${m.passRate()} + '%'"></div></div>
+                                    <span class="val" th:text="${#numbers.formatDecimal(m.passRate(),1,1)} + '%'">0%</span></div></td>
+                                <td class="num" th:text="${#numbers.formatDecimal(m.averageLatencyMs(),1,'COMMA',0,'POINT')} + ' ms'">0 ms</td>
+                                <td class="num" th:text="${m.needsReview()}">0</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header"><div><h2>Pass rate by category</h2><div class="hint">Darker green is better</div></div></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Category</th><th class="num" th:each="m : ${summary.models()}" th:text="${#strings.replace(m.model(), 'ollama:', '')}">model</th></tr></thead>
+                            <tbody>
+                            <tr th:each="c : ${summary.categories()}">
+                                <td th:text="${c}">category</td>
+                                <td th:each="m : ${summary.models()}" style="padding:6px 10px"
+                                    th:with="rate=${summary.categoryPassRate().get(m.model()).get(c)}">
+                                    <div class="heat" th:if="${rate != null}"
+                                         th:style="'background: rgba(16,185,129,' + ${0.08 + rate / 125.0} + ');color:' + (${rate >= 60} ? '#064e3b' : '#374151')"
+                                         th:text="${#numbers.formatDecimal(rate,1,0)} + '%'">0%</div>
+                                    <div class="heat muted" th:if="${rate == null}">–</div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <section class="card">
+                <div class="card-header"><div><h2>Where the models disagree</h2>
+                    <div class="hint">Questions that got different verdicts. These are often the most informative ones.</div></div>
+                    <span class="pill plain" th:text="${disagreements.size()}">0</span></div>
+                <div th:if="${run.modelNames.size() < 2}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-columns"/></svg></div>
+                    <h3>Only one model in this run</h3><p>Include two or more models in a run to compare their answers.</p>
+                </div>
+                <div th:if="${disagreements.isEmpty() and run.modelNames.size() > 1}" class="empty-state">
+                    <div class="icon-wrap" style="background:var(--ok-soft);color:var(--ok)"><svg><use href="#i-check"/></svg></div>
+                    <h3>Full agreement</h3><p>Every model got the same verdict on every question.</p>
+                </div>
+                <div class="table-wrap" th:unless="${disagreements.isEmpty()}">
+                    <table>
+                        <thead><tr><th>Question</th><th>Expected</th><th th:each="m : ${run.modelNames}" th:text="${#strings.replace(m, 'ollama:', '')}">model</th></tr></thead>
+                        <tbody>
+                        <tr th:each="d : ${disagreements}">
+                            <td><span class="primary mono" th:text="${d.question().externalId}">Q1</span>
+                                <div class="secondary clamp" style="max-width:300px" th:text="${d.question().prompt}">prompt</div></td>
+                            <td><div class="clamp muted" style="max-width:180px" th:text="${d.question().referenceSummary}">expected</div></td>
+                            <td th:each="m : ${run.modelNames}">
+                                <th:block th:with="resp=${d.byModel().get(m)}">
+                                    <th:block th:if="${resp != null}">
+                                        <span class="pill" th:classappend="'pill-' + ${resp.finalVerdict}" th:text="${#strings.capitalize(#strings.toLowerCase(resp.finalVerdict.label))}">Pass</span>
+                                        <a class="secondary clamp" style="display:-webkit-box;max-width:220px;margin-top:4px" th:href="@{/responses/{id}(id=${resp.id})}" th:text="${resp.responseText}">answer</a>
+                                    </th:block>
+                                </th:block>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
     </div>
-
-    <section class="panel">
-        <h2>Leaderboard for this run</h2>
-        <p th:if="${summary.best() != null}">Best model: <strong th:text="${summary.best().model()}"></strong>
-            with a pass rate of <strong th:text="${#numbers.formatDecimal(summary.best().passRate(),1,1)} + '%'"></strong>.</p>
-        <table>
-            <thead><tr><th>Rank</th><th>Model</th><th class="num">Pass rate</th><th class="num">Avg score</th>
-                <th class="num">Avg latency</th><th class="num">Needs review</th></tr></thead>
-            <tbody>
-            <tr th:each="m, s : ${summary.models()}">
-                <td th:text="${s.count}"></td>
-                <td th:text="${m.model()}"></td>
-                <td class="num" th:text="${#numbers.formatDecimal(m.passRate(),1,1)} + '%'"></td>
-                <td class="num" th:text="${#numbers.formatDecimal(m.averageScore(),1,1)} + '%'"></td>
-                <td class="num" th:text="${#numbers.formatDecimal(m.averageLatencyMs(),1,0)} + ' ms'"></td>
-                <td class="num" th:text="${m.needsReview()}"></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <section class="panel">
-        <h2>Pass rate by category</h2>
-        <table>
-            <thead><tr><th>Category</th><th class="num" th:each="m : ${summary.models()}" th:text="${m.model()}"></th></tr></thead>
-            <tbody>
-            <tr th:each="c : ${summary.categories()}">
-                <td th:text="${c}"></td>
-                <td class="num" th:each="m : ${summary.models()}"
-                    th:text="${#numbers.formatDecimal(summary.categoryPassRate().get(m.model()).get(c),1,0)} + '%'"></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <section class="panel">
-        <h2>Where the models disagree (<span th:text="${disagreements.size()}">0</span>)</h2>
-        <p class="note" th:if="${run.modelNames.size() < 2}">Select two or more models in a run to see disagreements.</p>
-        <div th:if="${disagreements.isEmpty() and run.modelNames.size() > 1}" class="empty">All models agreed on every question.</div>
-        <table th:unless="${disagreements.isEmpty()}">
-            <thead><tr><th>Question</th><th>Expected</th><th th:each="m : ${run.modelNames}" th:text="${m}"></th></tr></thead>
-            <tbody>
-            <tr th:each="d : ${disagreements}">
-                <td><strong th:text="${d.question().externalId}"></strong> <span th:text="${#strings.abbreviate(d.question().prompt, 80)}"></span></td>
-                <td th:text="${#strings.abbreviate(d.question().referenceSummary, 40)}"></td>
-                <td th:each="m : ${run.modelNames}">
-                    <th:block th:with="resp=${d.byModel().get(m)}">
-                        <th:block th:if="${resp != null}">
-                            <span class="badge" th:classappend="'badge-' + ${resp.finalVerdict}" th:text="${resp.finalVerdict.label}"></span>
-                            <div><a th:href="@{/responses/{id}(id=${resp.id})}" th:text="${#strings.abbreviate(resp.responseText, 70)}"></a></div>
-                        </th:block>
-                    </th:block>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+</div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

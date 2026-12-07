@@ -2,59 +2,70 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head(${dataset.name})}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <div class="page-head">
-        <div>
-            <h1 th:text="${dataset.name}">Dataset</h1>
-            <p class="subtitle">
-                <span th:text="${dataset.questions.size()}">0</span> questions
-                &middot; from <span th:text="${dataset.sourceFileName}"></span>
-                <span th:if="${dataset.description != null}" th:text="' · ' + ${dataset.description}"></span>
-            </p>
-        </div>
-        <a class="btn" th:href="@{/runs/new(datasetId=${dataset.id})}">Evaluate this dataset</a>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><a th:href="@{/datasets}">Datasets</a><span class="sep">/</span><span class="here" th:text="${dataset.name}">Dataset</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1 th:text="${dataset.name}">Dataset</h1>
+                    <p class="lead" th:if="${dataset.description != null}" th:text="${dataset.description}">description</p>
+                    <div class="meta">
+                        <span><svg class="icon"><use href="#i-list"/></svg><span th:text="${dataset.questions.size()} + ' questions'">0 questions</span></span>
+                        <span><svg class="icon"><use href="#i-layers"/></svg><span th:text="${categories.size()} + ' categories'">0 categories</span></span>
+                        <span><svg class="icon"><use href="#i-file"/></svg><span class="mono" th:text="${dataset.sourceFileName}">file.csv</span></span>
+                    </div>
+                </div>
+                <a class="btn" th:href="@{/runs/new(datasetId=${dataset.id})}"><svg class="icon"><use href="#i-play"/></svg>Evaluate this dataset</a>
+            </div>
+
+            <section class="card">
+                <form class="toolbar" method="get" th:action="@{/datasets/{id}(id=${dataset.id})}">
+                    <label class="sr-only" for="category">Category</label>
+                    <select id="category" name="category" onchange="this.form.submit()">
+                        <option value="">All categories</option>
+                        <option th:each="c : ${categories}" th:value="${c}" th:text="${c}" th:selected="${c == selectedCategory}">category</option>
+                    </select>
+                    <label class="sr-only" for="type">Type</label>
+                    <select id="type" name="type" onchange="this.form.submit()">
+                        <option value="">All types</option>
+                        <option th:each="t : ${types}" th:value="${t}" th:text="${t.label}" th:selected="${t == selectedType}">type</option>
+                    </select>
+                    <a class="btn btn-ghost" th:if="${selectedCategory != null or selectedType != null}" th:href="@{/datasets/{id}(id=${dataset.id})}">Clear filters</a>
+                    <span class="spacer"></span>
+                    <span class="count" th:text="${questions.size()} + ' of ' + ${dataset.questions.size()} + ' questions'">0</span>
+                </form>
+                <div th:if="${questions.isEmpty()}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-search"/></svg></div><h3>No questions match these filters</h3>
+                </div>
+                <div class="table-wrap" th:unless="${questions.isEmpty()}">
+                    <table>
+                        <thead><tr><th style="width:90px">ID</th><th>Question</th><th style="width:170px">Type</th><th>Expected answer</th></tr></thead>
+                        <tbody>
+                        <tr th:each="q : ${questions}">
+                            <td><span class="mono small" th:text="${q.externalId}">Q1</span>
+                                <div class="secondary" th:text="${q.category}">category</div></td>
+                            <td><div th:text="${q.prompt}">prompt</div>
+                                <ol type="A" class="small muted" style="margin:6px 0 0;padding-left:20px" th:if="${!q.choiceList.isEmpty()}">
+                                    <li th:each="c : ${q.choiceList}" th:text="${c}">choice</li></ol></td>
+                            <td><span class="tag tag-type" th:text="${q.type.label}">Short answer</span></td>
+                            <td><span th:text="${q.referenceSummary}">answer</span>
+                                <details th:if="${q.testCode != null}" style="margin-top:6px"><summary>Show tests</summary>
+                                    <pre th:text="${q.testCode}">tests</pre></details></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
     </div>
-    <div th:replace="~{fragments :: flash}"></div>
-
-    <section class="panel">
-        <form class="inline-form" method="get" th:action="@{/datasets/{id}(id=${dataset.id})}">
-            <div><label for="category">Category</label>
-                <select id="category" name="category">
-                    <option value="">All</option>
-                    <option th:each="c : ${categories}" th:value="${c}" th:text="${c}" th:selected="${c == selectedCategory}"></option>
-                </select></div>
-            <div><label for="type">Type</label>
-                <select id="type" name="type">
-                    <option value="">All</option>
-                    <option th:each="t : ${types}" th:value="${t}" th:text="${t.label}" th:selected="${t == selectedType}"></option>
-                </select></div>
-            <button type="submit">Filter</button>
-        </form>
-    </section>
-
-    <section class="panel">
-        <h2>Questions (<span th:text="${questions.size()}">0</span>)</h2>
-        <table>
-            <thead><tr><th>ID</th><th>Category</th><th>Type</th><th>Prompt</th><th>Reference</th></tr></thead>
-            <tbody>
-            <tr th:each="q : ${questions}">
-                <td th:text="${q.externalId}"></td>
-                <td th:text="${q.category}"></td>
-                <td><span class="badge badge-type" th:text="${q.type.label}"></span></td>
-                <td>
-                    <span th:text="${q.prompt}"></span>
-                    <ol type="A" th:if="${!q.choiceList.isEmpty()}"><li th:each="c : ${q.choiceList}" th:text="${c}"></li></ol>
-                </td>
-                <td>
-                    <span th:text="${q.referenceSummary}"></span>
-                    <details th:if="${q.testCode != null}"><summary>Show tests</summary><pre th:text="${q.testCode}"></pre></details>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+</div>
+<div th:replace="~{fragments :: toast}"></div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

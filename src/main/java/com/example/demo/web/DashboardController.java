@@ -23,4 +23,12 @@ public class DashboardController {
         model.addAttribute("providers", studio.providers());
         return "index";
     }
+
+    @GetMapping("/models")
+    public String models(Model model) {
+        model.addAttribute("active", "models");
+        model.addAttribute("providers", studio.providers());
+        model.addAttribute("leaderboard", studio.leaderboard());
+        return "models";
+    }
 }

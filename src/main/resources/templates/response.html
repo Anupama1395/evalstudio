@@ -2,81 +2,121 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Answer ' + ${r.question.externalId})}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <div class="page-head">
-        <div>
-            <h1><span th:text="${r.question.externalId}"></span> &middot; <span th:text="${r.modelName}"></span></h1>
-            <p class="subtitle">Run: <a th:href="@{/runs/{id}(id=${r.run.id})}" th:text="${r.run.name}"></a></p>
-        </div>
-        <span class="badge" th:classappend="'badge-' + ${r.finalVerdict}" th:text="${r.finalVerdict.label}" style="font-size:16px"></span>
-    </div>
-    <div th:replace="~{fragments :: flash}"></div>
-
-    <div class="grid-2">
-        <section class="panel">
-            <h2>Question</h2>
-            <p><span class="badge badge-type" th:text="${r.question.type.label}"></span>
-               <span class="note" th:text="${r.question.category}"></span></p>
-            <div class="text-block" th:text="${r.question.prompt}"></div>
-            <ol type="A" th:if="${!r.question.choiceList.isEmpty()}"><li th:each="c : ${r.question.choiceList}" th:text="${c}"></li></ol>
-            <h2 style="margin-top:18px">Expected</h2>
-            <div class="text-block" th:text="${r.question.referenceSummary}"></div>
-            <pre th:if="${r.question.testCode != null}" th:text="${r.question.testCode}"></pre>
-        </section>
-
-        <section class="panel">
-            <h2>Model answer</h2>
-            <p class="error" th:if="${r.errorMessage != null}" th:text="${r.errorMessage}"></p>
-            <pre th:text="${r.responseText}"></pre>
-            <dl class="kv">
-                <dt>Extracted answer</dt><dd th:text="${r.extractedAnswer != null ? #strings.abbreviate(r.extractedAnswer, 200) : '-'}"></dd>
-                <dt>Exact match</dt><dd th:text="${#numbers.formatDecimal(r.exactMatch * 100,1,0)} + '%'"></dd>
-                <dt>Similarity</dt><dd th:text="${#numbers.formatDecimal(r.similarity * 100,1,0)} + '%'"></dd>
-                <dt>Overall score</dt><dd th:text="${#numbers.formatDecimal(r.overallScore * 100,1,0)} + '%'"></dd>
-                <dt>Latency</dt><dd th:text="${r.latencyMs} + ' ms'"></dd>
-                <dt>Automatic verdict</dt><dd th:text="${r.autoVerdict.label}"></dd>
-                <dt>Final verdict</dt><dd th:text="${r.finalVerdict.label}"></dd>
-                <dt>Reviewer note</dt><dd th:text="${r.reviewNote != null ? r.reviewNote : '-'}"></dd>
-            </dl>
-            <h2 style="margin-top:18px" th:if="${r.executionOutput != null}"
-                th:text="${r.question.type.name() == 'OPEN_ENDED'} ? 'Judge\'s verdict' : 'Execution output'">Execution output</h2>
-            <pre th:if="${r.executionOutput != null}" th:text="${r.executionOutput}"></pre>
-        </section>
-    </div>
-
-    <section class="panel">
-        <h2>Human review</h2>
-        <form method="post" th:action="@{/review/{id}(id=${r.id})}" class="stack">
-            <input type="hidden" name="returnTo" th:value="@{/responses/{id}(id=${r.id})}">
-            <label for="note">Note (optional)</label>
-            <textarea id="note" name="note" placeholder="Why do you agree or disagree with the automatic verdict?"></textarea>
-            <div class="actions" style="margin-top:10px">
-                <button class="btn-pass" type="submit" name="verdict" value="PASS">Mark PASS</button>
-                <button class="btn-fail" type="submit" name="verdict" value="FAIL">Mark FAIL</button>
-                <button class="btn-secondary" type="submit" name="verdict" value="NEEDS_REVIEW">Send back to review</button>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><a th:href="@{/runs}">Runs</a><span class="sep">/</span>
+                <a th:href="@{/runs/{id}(id=${r.run.id},tab='answers')}" th:text="${r.run.name}">Run</a><span class="sep">/</span>
+                <span class="here" th:text="${r.question.externalId} + ' · ' + ${#strings.replace(r.modelName, 'ollama:', '')}">Answer</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <div class="actions" style="margin-bottom:6px">
+                        <h1><span class="mono" th:text="${r.question.externalId}">Q1</span>
+                            <span class="muted" style="font-weight:500" th:text="'· ' + ${#strings.replace(r.modelName, 'ollama:', '')}">model</span></h1>
+                        <span class="pill" th:classappend="'pill-' + ${r.finalVerdict}" th:text="${#strings.capitalize(#strings.toLowerCase(r.finalVerdict.label))}">Pass</span>
+                        <span class="tag" th:if="${r.reviewed}">Reviewed</span>
+                    </div>
+                    <div class="meta">
+                        <span><span class="tag tag-type" th:text="${r.question.type.label}">type</span></span>
+                        <span th:text="${r.question.category}">category</span>
+                        <span><svg class="icon"><use href="#i-clock"/></svg><span th:text="${#numbers.formatDecimal(r.latencyMs,1,'COMMA',0,'POINT')} + ' ms'">0 ms</span></span>
+                    </div>
+                </div>
             </div>
-        </form>
-        <form method="post" th:action="@{/review/undo}" style="margin-top:10px">
-            <input type="hidden" name="returnTo" th:value="@{/responses/{id}(id=${r.id})}">
-            <button class="btn-secondary btn-small" type="submit">Undo last review action</button>
-        </form>
 
-        <h2 style="margin-top:20px">Decision history</h2>
-        <div th:if="${decisions.isEmpty()}" class="note">No human decisions yet.</div>
-        <table th:unless="${decisions.isEmpty()}">
-            <thead><tr><th>When</th><th>Change</th><th>Note</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="d : ${decisions}">
-                <td th:text="${#temporals.format(d.decidedAt, 'MMM d, HH:mm:ss')}"></td>
-                <td th:text="${d.previousVerdict.label} + ' → ' + ${d.newVerdict.label}"></td>
-                <td th:text="${d.note}"></td>
-                <td><span class="note" th:if="${d.undone}">undone</span></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+            <div class="grid grid-main">
+                <div>
+                    <section class="card">
+                        <div class="card-header"><h2>Question</h2></div>
+                        <div class="card-body">
+                            <div class="text-block" th:text="${r.question.prompt}">prompt</div>
+                            <ol type="A" style="margin:10px 0 0;padding-left:22px" th:if="${!r.question.choiceList.isEmpty()}">
+                                <li th:each="c : ${r.question.choiceList}" th:text="${c}">choice</li></ol>
+                            <div class="section-label" style="margin-top:16px">Expected</div>
+                            <div class="text-block" th:text="${r.question.referenceSummary}">expected</div>
+                            <details th:if="${r.question.testCode != null}" style="margin-top:12px"><summary>Tests</summary><pre th:text="${r.question.testCode}">tests</pre></details>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header"><h2>Model answer</h2></div>
+                        <div class="card-body">
+                            <div class="alert alert-error" th:if="${r.errorMessage != null}"><svg class="icon"><use href="#i-alert"/></svg><div th:text="${r.errorMessage}">error</div></div>
+                            <pre th:text="${r.responseText}">answer</pre>
+                        </div>
+                    </section>
+
+                    <section class="card" th:if="${r.executionOutput != null}">
+                        <div class="card-header"><h2 th:text="${r.question.type.name() == 'OPEN_ENDED'} ? 'Judge\'s verdict' : 'Execution output'">Execution output</h2></div>
+                        <div class="card-body"><pre th:text="${r.executionOutput}">output</pre></div>
+                    </section>
+                </div>
+
+                <div>
+                    <section class="card">
+                        <div class="card-header"><h2>Scores</h2></div>
+                        <div class="card-body">
+                            <dl class="props" style="grid-template-columns:130px 1fr">
+                                <dt>Overall</dt><dd><div class="scorebar"><div class="track"><div class="fill"
+                                    th:classappend="${r.overallScore >= 0.8} ? 'ok' : (${r.overallScore >= 0.4} ? 'warn' : 'bad')"
+                                    th:style="'width:' + ${r.overallScore * 100} + '%'"></div></div>
+                                    <span class="val" th:text="${#numbers.formatDecimal(r.overallScore * 100,1,0)} + '%'">0%</span></div></dd>
+                                <dt>Exact match</dt><dd th:text="${#numbers.formatDecimal(r.exactMatch * 100,1,0)} + '%'">0%</dd>
+                                <dt>Similarity</dt><dd th:text="${#numbers.formatDecimal(r.similarity * 100,1,0)} + '%'">0%</dd>
+                                <dt>Extracted</dt><dd th:text="${r.extractedAnswer != null ? #strings.abbreviate(r.extractedAnswer, 160) : '–'}">-</dd>
+                                <dt>Automatic</dt><dd><span class="pill" th:classappend="'pill-' + ${r.autoVerdict}" th:text="${#strings.capitalize(#strings.toLowerCase(r.autoVerdict.label))}">Pass</span></dd>
+                                <dt>Final</dt><dd><span class="pill" th:classappend="'pill-' + ${r.finalVerdict}" th:text="${#strings.capitalize(#strings.toLowerCase(r.finalVerdict.label))}">Pass</span></dd>
+                                <dt>Reviewer note</dt><dd th:text="${r.reviewNote != null ? r.reviewNote : '–'}">-</dd>
+                            </dl>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header"><h2>Human review</h2></div>
+                        <form method="post" th:action="@{/review/{id}(id=${r.id})}" class="card-body">
+                            <input type="hidden" name="returnTo" th:value="@{/responses/{id}(id=${r.id})}">
+                            <div class="field"><label for="note">Note <span class="muted">(optional)</span></label>
+                                <textarea id="note" name="note" placeholder="Why do you agree or disagree with the automatic verdict?"></textarea></div>
+                            <div class="actions">
+                                <button class="btn-pass" type="submit" name="verdict" value="PASS"><svg class="icon"><use href="#i-check"/></svg>Pass</button>
+                                <button class="btn-fail" type="submit" name="verdict" value="FAIL"><svg class="icon"><use href="#i-x"/></svg>Fail</button>
+                                <button class="btn-secondary" type="submit" name="verdict" value="NEEDS_REVIEW">Back to queue</button>
+                            </div>
+                        </form>
+                        <div class="card-footer">
+                            <span class="muted small">Decisions are logged and can be undone.</span>
+                            <form method="post" th:action="@{/review/undo}">
+                                <input type="hidden" name="returnTo" th:value="@{/responses/{id}(id=${r.id})}">
+                                <button class="btn-ghost btn-sm" type="submit"><svg class="icon"><use href="#i-undo"/></svg>Undo last decision</button>
+                            </form>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header"><h2>Decision history</h2></div>
+                        <div class="card-body">
+                            <p class="muted" th:if="${decisions.isEmpty()}" style="margin:0">No human decisions yet.</p>
+                            <ul class="timeline" th:unless="${decisions.isEmpty()}">
+                                <li th:each="d : ${decisions}" th:classappend="${d.undone} ? 'undone'">
+                                    <div><strong th:text="${#strings.capitalize(#strings.toLowerCase(d.previousVerdict.label))} + ' → ' + ${#strings.capitalize(#strings.toLowerCase(d.newVerdict.label))}">Pass → Fail</strong>
+                                        <span class="tag" th:if="${d.undone}">Undone</span></div>
+                                    <div class="muted small" th:text="${#temporals.format(d.decidedAt, 'MMM d, yyyy · HH:mm:ss')}">when</div>
+                                    <div class="small" th:if="${d.note != null and !d.note.isBlank()}" th:text="${d.note}">note</div>
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments :: toast}"></div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

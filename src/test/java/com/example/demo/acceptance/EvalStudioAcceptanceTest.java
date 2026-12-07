@@ -77,10 +77,10 @@ class EvalStudioAcceptanceTest {
     void userCanOpenDashboard() throws Exception {
         // When the user opens the home page
         String page = html("/");
-        // Then the dashboard, the leaderboard and the model list are shown
+        // Then the overview and the leaderboard are shown, and the models page lists the models
         assertTrue(page.contains("EvalStudio"));
         assertTrue(page.contains("Model leaderboard"));
-        assertTrue(page.contains("Mock model"));
+        assertTrue(html("/models").contains("Mock model"));
     }
 
     // ---------- UC1: upload a dataset ----------
@@ -125,12 +125,12 @@ class EvalStudioAcceptanceTest {
         Long runId = startRun(datasetId("Quick Check (5 questions)"), "mock");
         // When the run finishes
         assertEquals(RunStatus.COMPLETED, awaitFinished(runId).getStatus());
-        // Then the run page shows the pass rate and per-answer verdicts
-        String page = html("/runs/" + runId);
-        assertTrue(page.contains("80.0%"));
-        assertTrue(page.contains("PASS"));
-        assertTrue(page.contains("FAIL"));
-        assertTrue(page.contains("INSERT"));
+        // Then the run overview shows the pass rate, and the answers tab the per-answer verdicts
+        assertTrue(html("/runs/" + runId).contains("80.0%"));
+        String answers = html("/runs/" + runId + "?tab=answers");
+        assertTrue(answers.contains(">Pass<"));
+        assertTrue(answers.contains(">Fail<"));
+        assertTrue(answers.contains("INSERT"));
     }
 
     @Test
@@ -225,7 +225,7 @@ class EvalStudioAcceptanceTest {
         Long runId = startRun(datasetId("Quick Check (5 questions)"), "mock");
         awaitFinished(runId);
         String page = html("/runs/" + runId + "/compare");
-        assertTrue(page.contains("Best model"));
+        assertTrue(page.contains("leads this run"));
         assertTrue(page.contains("Pass rate by category"));
     }
 

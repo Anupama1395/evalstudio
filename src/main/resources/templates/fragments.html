@@ -3,32 +3,85 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${title} + ' | EvalStudio'">EvalStudio</title>
+    <title th:text="${title} + ' · EvalStudio'">EvalStudio</title>
+    <link rel="icon" th:href="@{/favicon.svg}" type="image/svg+xml">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 
-<header th:fragment="nav" class="topbar">
-    <div class="brand">
-        <a th:href="@{/}">EvalStudio</a>
-        <span>LLM Evaluation and Benchmarking Platform</span>
-    </div>
-    <nav>
-        <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
-        <a th:href="@{/datasets}" th:classappend="${active == 'datasets'} ? 'active'">Datasets</a>
-        <a th:href="@{/runs/new}" th:classappend="${active == 'new-run'} ? 'active'">New run</a>
-        <a th:href="@{/runs}" th:classappend="${active == 'runs'} ? 'active'">Runs</a>
-        <a th:href="@{/review}" th:classappend="${active == 'review'} ? 'active'">Review</a>
-    </nav>
-</header>
+<!-- Icon set: 24x24 stroke icons, used as <svg class="icon"><use href="#i-name"/></svg> -->
+<svg th:fragment="sprite" xmlns="http://www.w3.org/2000/svg" style="display:none" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 5-5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M4 7h16"/><path d="m6 7-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+</svg>
 
-<div th:fragment="flash">
-    <p class="flash" th:if="${message != null}" th:text="${message}">Message</p>
+<aside th:fragment="sidebar" class="sidebar">
+    <a class="logo" th:href="@{/}">
+        <span class="logo-mark"><svg><use href="#i-spark"/></svg></span>
+        EvalStudio
+    </a>
+    <nav class="nav" aria-label="Main">
+        <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'active'"><svg class="icon"><use href="#i-grid"/></svg>Overview</a>
+        <div class="nav-section">Evaluate</div>
+        <a th:href="@{/datasets}" th:classappend="${active == 'datasets'} ? 'active'"><svg class="icon"><use href="#i-database"/></svg>Datasets</a>
+        <a th:href="@{/runs}" th:classappend="${active == 'runs' or active == 'new-run'} ? 'active'"><svg class="icon"><use href="#i-list"/></svg>Runs</a>
+        <a th:href="@{/review}" th:classappend="${active == 'review'} ? 'active'"><svg class="icon"><use href="#i-check-circle"/></svg>Review queue
+            <span class="count" th:if="${navReviewCount != null and navReviewCount > 0}" th:text="${navReviewCount}">0</span></a>
+        <div class="nav-section">Insights</div>
+        <a th:href="@{/models}" th:classappend="${active == 'models'} ? 'active'"><svg class="icon"><use href="#i-cpu"/></svg>Models</a>
+    </nav>
+    <div class="sidebar-foot">
+        Local workspace &middot; <a th:href="@{/api/providers}">JSON API</a>
+    </div>
+</aside>
+
+<!-- Primary action shown in the top bar of most pages -->
+<a th:fragment="new-run-button" class="btn" th:href="@{/runs/new}"><svg class="icon"><use href="#i-plus"/></svg>New evaluation</a>
+
+<div th:fragment="toast" th:if="${message != null}" class="toast" role="status" id="toast">
+    <svg class="icon"><use href="#i-check-circle"/></svg>
+    <span th:text="${message}">Saved.</span>
+    <button type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">&times;</button>
 </div>
 
-<footer th:fragment="footer" class="footer">
-    CS5800 Advanced Software Engineering &middot; EvalStudio (modular monolith) &middot; Anupama Singh
-</footer>
+<nav th:fragment="pagination(page)" class="pagination" th:if="${!page.isEmpty()}" aria-label="Pagination">
+    <span th:text="'Showing ' + ${page.from()} + '–' + ${page.to()} + ' of ' + ${page.total()}">Showing 1–20 of 40</span>
+    <div class="pages" th:if="${page.isPaged()}">
+        <a th:href="${page.link(page.number() - 1)}" th:classappend="${!page.hasPrevious()} ? 'disabled'" aria-label="Previous page">&lsaquo;</a>
+        <th:block th:each="n : ${page.window()}">
+            <span th:if="${n == 0}" class="muted">…</span>
+            <span th:if="${n == page.number()}" class="current" th:text="${n}">1</span>
+            <a th:if="${n != 0 and n != page.number()}" th:href="${page.link(n)}" th:text="${n}">2</a>
+        </th:block>
+        <a th:href="${page.link(page.number() + 1)}" th:classappend="${!page.hasNext()} ? 'disabled'" aria-label="Next page">&rsaquo;</a>
+    </div>
+</nav>
 
 <th:block th:fragment="scripts">
     <script th:src="@{/webjars/chart.js/4.4.1/dist/chart.umd.js}"></script>

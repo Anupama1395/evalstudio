@@ -1,104 +1,139 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Dashboard')}"></head>
+<head th:replace="~{fragments :: head('Overview')}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <div class="page-head">
-        <div>
-            <h1>Dashboard</h1>
-            <p class="subtitle">Upload datasets, benchmark LLMs, review borderline answers and compare models.</p>
-        </div>
-        <div class="actions">
-            <a class="btn" th:href="@{/runs/new}">Start an evaluation</a>
-            <a class="btn btn-secondary" th:href="@{/datasets}">Upload a dataset</a>
-        </div>
-    </div>
-
-    <div class="cards">
-        <div class="card">Datasets <strong th:text="${stats.datasets()}">0</strong></div>
-        <div class="card">Evaluation runs <strong th:text="${stats.runs()}">0</strong></div>
-        <div class="card">Answers evaluated <strong th:text="${stats.responses()}">0</strong></div>
-        <div class="card">Awaiting review <strong th:text="${stats.pendingReview()}">0</strong>
-            <small><a th:href="@{/review}">Open review queue</a></small></div>
-        <div class="card">Human decisions <strong th:text="${stats.decisions()}">0</strong></div>
-    </div>
-
-    <div class="grid-2">
-        <section class="panel">
-            <h2>Model leaderboard</h2>
-            <p class="note">Pass rate across all completed runs, after human review.</p>
-            <div th:if="${leaderboard.isEmpty()}" class="empty">No completed runs yet.</div>
-            <div th:unless="${leaderboard.isEmpty()}">
-                <div class="chart-box"><canvas id="chart-leaderboard"></canvas></div>
-                <table>
-                    <thead><tr><th>Model</th><th class="num">Answers</th><th class="num">Pass rate</th>
-                        <th class="num">Avg score</th><th class="num">Avg latency</th></tr></thead>
-                    <tbody>
-                    <tr th:each="e : ${leaderboard}">
-                        <td th:text="${e.model()}"></td>
-                        <td class="num" th:text="${e.responses()}"></td>
-                        <td class="num" th:text="${#numbers.formatDecimal(e.passRate(),1,1)} + '%'"></td>
-                        <td class="num" th:text="${#numbers.formatDecimal(e.averageScore(),1,1)} + '%'"></td>
-                        <td class="num" th:text="${#numbers.formatDecimal(e.averageLatencyMs(),1,0)} + ' ms'"></td>
-                    </tr>
-                    </tbody>
-                </table>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Overview</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Overview</h1>
+                    <p class="lead">How your models are performing across every completed evaluation.</p>
+                </div>
             </div>
-        </section>
 
-        <section class="panel">
-            <h2>Models</h2>
-            <table>
-                <thead><tr><th>Model</th><th>Type</th><th>Status</th></tr></thead>
-                <tbody>
-                <tr th:each="p : ${providers}">
-                    <td th:text="${p.label()}"></td>
-                    <td th:text="${p.kind()}"></td>
-                    <td>
-                        <span class="badge" th:classappend="${p.available()} ? 'badge-ok' : 'badge-off'"
-                              th:text="${p.available()} ? 'Available' : 'Unavailable'"></span>
-                        <div class="note" th:text="${p.detail()}"></div>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </section>
+            <div class="stats">
+                <a class="stat" th:href="@{/datasets}">
+                    <span class="stat-icon"><svg><use href="#i-database"/></svg></span>
+                    <div><div class="label">Datasets</div><div class="value" th:text="${stats.datasets()}">0</div>
+                        <div class="sub">question sets</div></div>
+                </a>
+                <a class="stat" th:href="@{/runs}">
+                    <span class="stat-icon info"><svg><use href="#i-list"/></svg></span>
+                    <div><div class="label">Evaluation runs</div><div class="value" th:text="${stats.runs()}">0</div>
+                        <div class="sub">all time</div></div>
+                </a>
+                <div class="stat">
+                    <span class="stat-icon ok"><svg><use href="#i-check"/></svg></span>
+                    <div><div class="label">Answers scored</div><div class="value" th:text="${stats.responses()}">0</div>
+                        <div class="sub" th:text="${stats.decisions()} + ' changed by reviewers'">0 changed by reviewers</div></div>
+                </div>
+                <a class="stat" th:href="@{/review}">
+                    <span class="stat-icon warn"><svg><use href="#i-check-circle"/></svg></span>
+                    <div><div class="label">Awaiting review</div><div class="value" th:text="${stats.pendingReview()}">0</div>
+                        <div class="sub">open the queue &rarr;</div></div>
+                </a>
+            </div>
+
+            <div class="grid grid-main">
+                <section class="card">
+                    <div class="card-header">
+                        <div><h2>Model leaderboard</h2><div class="hint">Pass rate across completed runs, after human review</div></div>
+                        <a class="btn btn-ghost btn-sm" th:href="@{/models}">All models</a>
+                    </div>
+                    <div th:if="${leaderboard.isEmpty()}" class="empty-state">
+                        <div class="icon-wrap"><svg><use href="#i-trophy"/></svg></div>
+                        <h3>No results yet</h3>
+                        <p>Run an evaluation to see how each model ranks.</p>
+                        <a class="btn" th:href="@{/runs/new}">Start an evaluation</a>
+                    </div>
+                    <div th:unless="${leaderboard.isEmpty()}">
+                        <div class="card-body"><div class="chart-box sm"><canvas id="chart-leaderboard" aria-label="Pass rate by model"></canvas></div></div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th style="width:48px">#</th><th>Model</th><th>Pass rate</th>
+                                    <th class="num">Answers</th><th class="num">Avg latency</th></tr></thead>
+                                <tbody>
+                                <tr th:each="e, s : ${leaderboard}">
+                                    <td><span class="rank" th:classappend="'rank-' + ${s.count}" th:text="${s.count}">1</span></td>
+                                    <td><span class="primary" th:text="${e.model()}">model</span></td>
+                                    <td>
+                                        <div class="scorebar"><div class="track"><div class="fill"
+                                             th:classappend="${e.passRate() >= 80} ? 'ok' : (${e.passRate() >= 50} ? 'warn' : 'bad')"
+                                             th:style="'width:' + ${e.passRate()} + '%'"></div></div>
+                                            <span class="val" th:text="${#numbers.formatDecimal(e.passRate(),1,1)} + '%'">0%</span></div>
+                                    </td>
+                                    <td class="num" th:text="${e.responses()}">0</td>
+                                    <td class="num" th:text="${#numbers.formatDecimal(e.averageLatencyMs(),1,'COMMA',0,'POINT')} + ' ms'">0 ms</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header"><div><h2>Recent activity</h2><div class="hint">Imports, finished runs and review decisions</div></div></div>
+                    <div th:if="${activity.isEmpty()}" class="empty-state">
+                        <div class="icon-wrap"><svg><use href="#i-activity"/></svg></div>
+                        <h3>Nothing yet</h3><p>Activity appears here as you work.</p>
+                    </div>
+                    <ul class="list" th:unless="${activity.isEmpty()}">
+                        <li th:each="a : ${activity}">
+                            <span class="dot" th:switch="${a.kind}">
+                                <svg th:case="'DATASET'"><use href="#i-database"/></svg>
+                                <svg th:case="'RUN'"><use href="#i-play"/></svg>
+                                <svg th:case="'REVIEW'"><use href="#i-check-circle"/></svg>
+                                <svg th:case="*"><use href="#i-activity"/></svg>
+                            </span>
+                            <div class="grow">
+                                <a th:href="${a.link}" th:text="${a.message}">Message</a>
+                                <div class="when" th:text="${#temporals.format(a.createdAt, 'MMM d · HH:mm')}">Dec 6</div>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+
+            <section class="card">
+                <div class="card-header">
+                    <div><h2>Recent runs</h2><div class="hint">The latest evaluations and their progress</div></div>
+                    <a class="btn btn-ghost btn-sm" th:href="@{/runs}">View all runs</a>
+                </div>
+                <div th:if="${runs.isEmpty()}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-play"/></svg></div>
+                    <h3>No runs yet</h3><p>Pick a dataset and one or more models to start.</p>
+                    <a class="btn" th:href="@{/runs/new}">New evaluation</a>
+                </div>
+                <div class="table-wrap" th:unless="${runs.isEmpty()}">
+                    <table>
+                        <thead><tr><th>Run</th><th>Status</th><th>Progress</th><th>Models</th><th>Created</th></tr></thead>
+                        <tbody>
+                        <tr th:each="run : ${runs}">
+                            <td><a class="primary" th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}">Run</a>
+                                <div class="secondary" th:text="${run.dataset.name}">Dataset</div></td>
+                            <td><span class="pill" th:classappend="'pill-' + ${run.status}" th:text="${run.status.label}">Done</span></td>
+                            <td style="min-width:160px">
+                                <div class="progress"><div class="progress-bar" th:style="'width:' + ${run.progressPercent} + '%'"></div></div>
+                                <div class="secondary" th:text="${run.completedTasks} + ' of ' + ${run.totalTasks} + ' answers'">0 of 0</div>
+                            </td>
+                            <td><span class="tag" th:each="m : ${run.modelNames}" th:text="${#strings.replace(m, 'ollama:', '')}" style="margin:0 4px 4px 0">model</span></td>
+                            <td class="muted nowrap" th:text="${#temporals.format(run.createdAt, 'MMM d · HH:mm')}">Dec 6</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
     </div>
-
-    <div class="grid-2">
-        <section class="panel">
-            <h2>Recent runs</h2>
-            <div th:if="${runs.isEmpty()}" class="empty">No runs yet. <a th:href="@{/runs/new}">Start one.</a></div>
-            <table th:unless="${runs.isEmpty()}">
-                <thead><tr><th>Run</th><th>Models</th><th>Status</th><th>Created</th></tr></thead>
-                <tbody>
-                <tr th:each="run : ${runs}">
-                    <td><a th:href="@{/runs/{id}(id=${run.id})}" th:text="${run.name}"></a></td>
-                    <td th:text="${run.modelNames.size()}"></td>
-                    <td><span class="badge" th:classappend="'badge-' + ${run.status}" th:text="${run.status}"></span></td>
-                    <td th:text="${#temporals.format(run.createdAt, 'MMM d, HH:mm')}"></td>
-                </tr>
-                </tbody>
-            </table>
-        </section>
-
-        <section class="panel">
-            <h2>Recent activity</h2>
-            <div th:if="${activity.isEmpty()}" class="empty">Nothing yet.</div>
-            <table th:unless="${activity.isEmpty()}">
-                <tbody>
-                <tr th:each="a : ${activity}">
-                    <td><span class="badge badge-type" th:text="${a.kind}"></span></td>
-                    <td><a th:href="${a.link}" th:text="${a.message}"></a></td>
-                    <td class="muted" th:text="${#temporals.format(a.createdAt, 'MMM d, HH:mm')}"></td>
-                </tr>
-                </tbody>
-            </table>
-        </section>
-    </div>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+</div>
+<div th:replace="~{fragments :: toast}"></div>
 <th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

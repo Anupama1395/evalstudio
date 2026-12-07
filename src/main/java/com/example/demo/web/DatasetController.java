@@ -1,11 +1,15 @@
 package com.example.demo.web;
 
 import com.example.demo.dataset.Dataset;
+import com.example.demo.dataset.DatasetOverview;
 import com.example.demo.dataset.InvalidDatasetException;
 import com.example.demo.dataset.QuestionType;
 import com.example.demo.dataset.validation.QuestionTypeValidator;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -24,10 +28,26 @@ public class DatasetController {
     }
 
     @GetMapping
-    public String list(Model model) {
+    public String list(@RequestParam(value = "q", required = false) String query,
+                       @RequestParam(value = "upload", required = false) String upload,
+                       Model model) {
+        List<DatasetOverview> all = studio.datasetOverviews();
         model.addAttribute("active", "datasets");
-        model.addAttribute("datasets", studio.datasetOverviews());
+        model.addAttribute("query", query);
+        model.addAttribute("datasets", search(all, query));
+        model.addAttribute("totalDatasets", all.size());
+        model.addAttribute("showUpload", upload != null);
         return "datasets";
+    }
+
+    /** Case-insensitive match on the name, description or source file name. */
+    static List<DatasetOverview> search(List<DatasetOverview> all, String query) {
+        if (query == null || query.isBlank()) return all;
+        String q = query.strip().toLowerCase(Locale.ROOT);
+        return all.stream()
+            .filter(d -> Stream.of(d.name(), d.description(), d.sourceFileName())
+                .anyMatch(text -> text != null && text.toLowerCase(Locale.ROOT).contains(q)))
+            .toList();
     }
 
     @PostMapping("/upload")
@@ -47,6 +67,8 @@ public class DatasetController {
         } catch (InvalidDatasetException e) {
             model.addAttribute("active", "datasets");
             model.addAttribute("datasets", studio.datasetOverviews());
+            model.addAttribute("totalDatasets", studio.datasetOverviews().size());
+            model.addAttribute("showUpload", true);
             model.addAttribute("uploadError", e.getMessage());
             model.addAttribute("problems", e.getProblems());
             return "datasets";

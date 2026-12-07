@@ -2,61 +2,83 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Review queue')}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <div class="page-head">
-        <div>
-            <h1>Review queue</h1>
-            <p class="subtitle">Answers the automatic scorers could not decide: borderline scores, timeouts,
-                answers without an option letter, and model errors.</p>
-        </div>
-        <form method="post" th:action="@{/review/undo}">
-            <input type="hidden" name="returnTo" th:value="${runId != null} ? '/review?runId=' + ${runId} : '/review'">
-            <button class="btn-secondary" type="submit" th:disabled="${lastAction == null}">Undo last action</button>
-            <div class="note" th:if="${lastAction != null}" th:text="'Last: ' + ${lastAction}"></div>
-        </form>
-    </div>
-    <div th:replace="~{fragments :: flash}"></div>
-
-    <section class="panel">
-        <form class="inline-form" method="get" th:action="@{/review}">
-            <div><label for="runId">Run</label>
-                <select id="runId" name="runId"><option value="">All runs</option>
-                    <option th:each="run : ${runs}" th:value="${run.id}" th:text="${run.name}" th:selected="${run.id == runId}"></option>
-                </select></div>
-            <button type="submit">Show</button>
-        </form>
-    </section>
-
-    <div th:if="${queue.isEmpty()}" class="panel empty">Nothing to review. Every answer has a verdict.</div>
-
-    <div class="review-card" th:each="r : ${queue}">
-        <div class="page-head" style="margin-bottom:4px">
-            <div>
-                <strong th:text="${r.question.externalId}"></strong> &middot;
-                <span th:text="${r.modelName}"></span> &middot;
-                <span class="badge badge-type" th:text="${r.question.type.label}"></span>
-                <span class="note" th:text="'Run: ' + ${r.run.name}"></span>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Review queue</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content" style="max-width:1180px">
+            <div class="page-header">
+                <div>
+                    <h1>Review queue</h1>
+                    <p class="lead">Answers the automatic scorers could not decide: borderline scores, timeouts, answers without a
+                        clear option letter, open-ended answers without a judge, and model errors. Every decision is recorded and can be undone.</p>
+                </div>
+                <form method="post" th:action="@{/review/undo}" class="actions">
+                    <input type="hidden" name="returnTo" th:value="${runId != null} ? '/review?runId=' + ${runId} : '/review'">
+                    <span class="muted small" th:if="${lastAction != null}" th:text="'Last: ' + ${lastAction}">Last action</span>
+                    <button class="btn-secondary" type="submit" th:disabled="${lastAction == null}"><svg class="icon"><use href="#i-undo"/></svg>Undo last decision</button>
+                </form>
             </div>
-            <a th:href="@{/responses/{id}(id=${r.id})}">Full details</a>
-        </div>
-        <div class="text-block" th:text="${r.question.prompt}"></div>
-        <div class="cols">
-            <div><strong>Expected</strong><div class="text-block" th:text="${r.question.referenceSummary}"></div></div>
-            <div><strong>Model answer</strong>
-                <div class="text-block" th:text="${r.errorMessage != null ? 'ERROR: ' + r.errorMessage : r.responseText}"></div></div>
-        </div>
-        <p class="note">Automatic score: <span th:text="${#numbers.formatDecimal(r.overallScore * 100,1,0)} + '%'"></span></p>
-        <pre th:if="${r.executionOutput != null}" th:text="${r.executionOutput}"></pre>
-        <form method="post" th:action="@{/review/{id}(id=${r.id})}" class="inline-form">
-            <input type="hidden" name="returnTo" th:value="${runId != null} ? '/review?runId=' + ${runId} : '/review'">
-            <div style="flex:1"><label th:for="'note-' + ${r.id}">Note</label>
-                <input type="text" th:id="'note-' + ${r.id}" name="note" style="max-width:none;width:100%" placeholder="Optional reason"></div>
-            <button class="btn-pass" type="submit" name="verdict" value="PASS">PASS</button>
-            <button class="btn-fail" type="submit" name="verdict" value="FAIL">FAIL</button>
-        </form>
+
+            <section class="card" style="margin-bottom:16px">
+                <form class="toolbar" method="get" th:action="@{/review}" style="border-bottom:none">
+                    <label class="sr-only" for="runId">Run</label>
+                    <select id="runId" name="runId" onchange="this.form.submit()" style="min-width:280px">
+                        <option value="">All runs</option>
+                        <option th:each="run : ${runs}" th:value="${run.id}" th:text="${run.name}" th:selected="${run.id == runId}">Run</option>
+                    </select>
+                    <span class="spacer"></span>
+                    <span class="count" th:text="${queue.size()} + (${queue.size() == 1} ? ' answer waiting' : ' answers waiting')">0 answers waiting</span>
+                </form>
+            </section>
+
+            <div th:if="${queue.isEmpty()}" class="card empty-state">
+                <div class="icon-wrap" style="background:var(--ok-soft);color:var(--ok)"><svg><use href="#i-check"/></svg></div>
+                <h3>All caught up</h3>
+                <p>Every answer has a verdict. New uncertain answers appear here as runs finish.</p>
+            </div>
+
+            <article class="review-item" th:each="r : ${queue}">
+                <div class="head">
+                    <div class="actions">
+                        <a class="primary mono" th:href="@{/responses/{id}(id=${r.id})}" th:text="${r.question.externalId}">Q1</a>
+                        <span class="tag tag-type" th:text="${r.question.type.label}">type</span>
+                        <span class="tag" th:text="${#strings.replace(r.modelName, 'ollama:', '')}">model</span>
+                        <span class="muted small" th:text="${r.run.name}">run</span>
+                    </div>
+                    <div class="actions">
+                        <span class="muted small" th:text="'Automatic score ' + ${#numbers.formatDecimal(r.overallScore * 100,1,0)} + '%'">score</span>
+                        <a class="btn btn-ghost btn-sm" th:href="@{/responses/{id}(id=${r.id})}">Details<svg class="icon"><use href="#i-chevron"/></svg></a>
+                    </div>
+                </div>
+                <div class="body">
+                    <div><div class="section-label">Question</div><div class="text-block" th:text="${r.question.prompt}">prompt</div></div>
+                    <div class="cols">
+                        <div><div class="section-label">Expected</div><div class="text-block" th:text="${r.question.referenceSummary}">expected</div></div>
+                        <div><div class="section-label">Model answer</div>
+                            <div class="text-block" th:text="${r.errorMessage != null ? 'Error: ' + r.errorMessage : r.responseText}">answer</div></div>
+                    </div>
+                    <details th:if="${r.executionOutput != null}">
+                        <summary th:text="${r.question.type.name() == 'OPEN_ENDED'} ? 'Judge output' : 'Execution output'">Output</summary>
+                        <pre th:text="${r.executionOutput}">output</pre>
+                    </details>
+                </div>
+                <form method="post" th:action="@{/review/{id}(id=${r.id})}" class="decide">
+                    <input type="hidden" name="returnTo" th:value="${runId != null} ? '/review?runId=' + ${runId} : '/review'">
+                    <label class="sr-only" th:for="'note-' + ${r.id}">Note</label>
+                    <input type="text" th:id="'note-' + ${r.id}" name="note" placeholder="Reason (optional)">
+                    <button class="btn-pass" type="submit" name="verdict" value="PASS"><svg class="icon"><use href="#i-check"/></svg>Pass</button>
+                    <button class="btn-fail" type="submit" name="verdict" value="FAIL"><svg class="icon"><use href="#i-x"/></svg>Fail</button>
+                </form>
+            </article>
+        </main>
     </div>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+</div>
+<div th:replace="~{fragments :: toast}"></div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

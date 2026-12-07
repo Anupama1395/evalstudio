@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Models')}"></head>
+<body>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Models</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Models</h1>
+                    <p class="lead">The models EvalStudio can evaluate, whether they are reachable right now, and how they have performed so far.</p>
+                </div>
+            </div>
+
+            <section class="card">
+                <div class="card-header"><div><h2>Available models</h2><div class="hint">Local models are served by Ollama at the address in the configuration</div></div></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Model</th><th>Source</th><th>Status</th><th>Details</th></tr></thead>
+                        <tbody>
+                        <tr th:each="p : ${providers}">
+                            <td><span class="primary" th:text="${p.label()}">model</span>
+                                <div class="secondary mono" th:text="${p.name()}">name</div></td>
+                            <td th:text="${p.kind()}">Local</td>
+                            <td><span class="pill" th:classappend="${p.available()} ? 'pill-ok' : 'pill-QUEUED'" th:text="${p.available()} ? 'Available' : 'Offline'">Available</span></td>
+                            <td class="muted" th:text="${p.detail()}">detail</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer">
+                    <span class="muted small">To add a local model, run <code>ollama pull &lt;model&gt;</code> and list it under <code>evalstudio.ollama.models</code>.</span>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><div><h2>Leaderboard</h2><div class="hint">All completed runs, final verdicts after human review</div></div></div>
+                <div th:if="${leaderboard.isEmpty()}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-trophy"/></svg></div>
+                    <h3>No results yet</h3><p>Finished runs appear here.</p>
+                </div>
+                <div th:unless="${leaderboard.isEmpty()}">
+                    <div class="card-body"><div class="chart-box sm"><canvas id="chart-leaderboard"></canvas></div></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th style="width:48px">#</th><th>Model</th><th>Pass rate</th><th class="num">Avg score</th>
+                                <th class="num">Answers</th><th class="num">Avg latency</th></tr></thead>
+                            <tbody>
+                            <tr th:each="e, s : ${leaderboard}">
+                                <td><span class="rank" th:classappend="'rank-' + ${s.count}" th:text="${s.count}">1</span></td>
+                                <td class="primary" th:text="${e.model()}">model</td>
+                                <td><div class="scorebar"><div class="track"><div class="fill"
+                                         th:classappend="${e.passRate() >= 80} ? 'ok' : (${e.passRate() >= 50} ? 'warn' : 'bad')"
+                                         th:style="'width:' + ${e.passRate()} + '%'"></div></div>
+                                    <span class="val" th:text="${#numbers.formatDecimal(e.passRate(),1,1)} + '%'">0%</span></div></td>
+                                <td class="num" th:text="${#numbers.formatDecimal(e.averageScore(),1,1)} + '%'">0%</td>
+                                <td class="num" th:text="${e.responses()}">0</td>
+                                <td class="num" th:text="${#numbers.formatDecimal(e.averageLatencyMs(),1,'COMMA',0,'POINT')} + ' ms'">0 ms</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
+</body>
+</html>

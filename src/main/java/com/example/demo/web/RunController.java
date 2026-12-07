@@ -2,6 +2,7 @@ package com.example.demo.web;
 
 import com.example.demo.evaluation.EvaluationRun;
 import com.example.demo.evaluation.ModelResponse;
+import com.example.demo.evaluation.RunStatus;
 import com.example.demo.evaluation.Verdict;
 import com.example.demo.export.ExportService;
 import com.example.demo.shared.EvalStudioException;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @Controller
 public class RunController {
@@ -22,9 +24,20 @@ public class RunController {
     }
 
     @GetMapping("/runs")
-    public String list(Model model) {
+    public String list(@RequestParam(value = "q", required = false) String query,
+                       @RequestParam(value = "status", required = false) RunStatus status,
+                       @RequestParam(value = "datasetId", required = false) Long datasetId,
+                       @RequestParam(value = "page", required = false) Integer page,
+                       Model model) {
+        List<EvaluationRun> all = studio.allRuns();
+        RunListFilter filter = new RunListFilter(query, status, datasetId);
         model.addAttribute("active", "runs");
-        model.addAttribute("runs", studio.allRuns());
+        model.addAttribute("filter", filter);
+        model.addAttribute("totalRuns", all.size());
+        model.addAttribute("statuses", RunStatus.values());
+        model.addAttribute("datasets", studio.datasetOverviews());
+        model.addAttribute("page", Page.of(filter.apply(all), page, Page.DEFAULT_SIZE,
+            ServletUriComponentsBuilder.fromCurrentRequest()));
         return "runs";
     }
 
@@ -63,16 +76,21 @@ public class RunController {
                          @RequestParam(value = "model", required = false) String modelFilter,
                          @RequestParam(value = "verdict", required = false) Verdict verdictFilter,
                          @RequestParam(value = "category", required = false) String categoryFilter,
+                         @RequestParam(value = "tab", required = false) String tab,
+                         @RequestParam(value = "page", required = false) Integer page,
                          Model model) {
         EvaluationRun run = studio.run(id);
         List<ModelResponse> all = studio.responses(id);
         List<ModelResponse> shown = new ResponseFilter(modelFilter, verdictFilter, categoryFilter).apply(all);
+        boolean filtering = hasText(modelFilter) || verdictFilter != null || hasText(categoryFilter);
 
         model.addAttribute("active", "runs");
+        model.addAttribute("tab", "answers".equals(tab) || filtering || page != null ? "answers" : "overview");
         model.addAttribute("run", run);
         model.addAttribute("datasetName", run.getDataset().getName());
         model.addAttribute("summary", studio.summary(id));
-        model.addAttribute("responses", shown);
+        model.addAttribute("answers", Page.of(shown, page, 25, ServletUriComponentsBuilder.fromCurrentRequest()));
+        model.addAttribute("filtering", filtering);
         model.addAttribute("totalResponses", all.size());
         model.addAttribute("verdicts", Verdict.values());
         model.addAttribute("modelFilter", modelFilter);
@@ -115,5 +133,9 @@ public class RunController {
     public ResponseEntity<byte[]> export(@PathVariable Long id, @PathVariable String format) {
         ExportService.ExportedFile file = studio.export(id, format);
         return Downloads.attachment(file.fileName(), file.contentType(), file.content());
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

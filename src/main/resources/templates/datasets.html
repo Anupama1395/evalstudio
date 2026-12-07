@@ -2,69 +2,109 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Datasets')}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <h1>Datasets</h1>
-    <p class="subtitle">Evaluation datasets are stored in the H2 database and reused across runs.</p>
-    <div th:replace="~{fragments :: flash}"></div>
-
-    <div class="grid-2">
-        <section class="panel">
-            <h2>Upload a dataset</h2>
-            <div class="error" th:if="${uploadError != null}">
-                <strong th:text="${uploadError}">Problems</strong>. Nothing was saved.
-                <ul><li th:each="p : ${problems}" th:text="${p}"></li></ul>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><span class="here">Datasets</span></div>
+            <a th:replace="~{fragments :: new-run-button}"></a>
+        </header>
+        <main class="content">
+            <div class="page-header">
+                <div>
+                    <h1>Datasets</h1>
+                    <p class="lead">Question sets with expected answers. Each dataset can be evaluated against any number of models.</p>
+                </div>
+                <a class="btn btn-secondary" href="#import" onclick="document.getElementById('import').open = true">
+                    <svg class="icon"><use href="#i-upload"/></svg>Import dataset</a>
             </div>
-            <form class="stack" method="post" th:action="@{/datasets/upload}" enctype="multipart/form-data">
-                <label for="file">File (.csv, .json or .jsonl)</label>
-                <input id="file" type="file" name="file" accept=".csv,.json,.jsonl" required>
-                <label for="name">Name (optional)</label>
-                <input id="name" type="text" name="name" placeholder="Defaults to the file name">
-                <label for="description">Description (optional)</label>
-                <textarea id="description" name="description"></textarea>
-                <p><button type="submit">Upload and validate</button></p>
-            </form>
-        </section>
 
-        <section class="panel">
-            <h2>File format</h2>
-            <p>CSV header (one question per row):</p>
-            <pre>id,category,type,prompt,expected_answer,choices,test_code</pre>
-            <ul>
-                <li><strong>SHORT_ANSWER</strong>: needs <code>expected_answer</code>.</li>
-                <li><strong>MULTIPLE_CHOICE</strong>: <code>choices</code> separated by <code>|</code>,
-                    <code>expected_answer</code> is a letter (A, B, C...).</li>
-                <li><strong>CODE_PYTHON</strong>: <code>test_code</code> with <code>assert</code> statements.
-                    Use JSON or JSONL for code, because code spans several lines.</li>
-                <li><strong>OPEN_ENDED</strong>: <code>expected_answer</code> is a reference answer; an LLM judge
-                    grades each answer against it from 1 to 5.</li>
-            </ul>
-            <p>Sample files:
-                <a th:href="@{/datasets/samples/quick-check.csv}">quick-check.csv</a>,
-                <a th:href="@{/datasets/samples/cs-fundamentals.csv}">cs-fundamentals.csv</a>,
-                <a th:href="@{/datasets/samples/python-coding.jsonl}">python-coding.jsonl</a>,
-                <a th:href="@{/datasets/samples/open-ended.csv}">open-ended.csv</a></p>
-        </section>
+            <details class="card" id="import" th:attr="open=${showUpload} ? 'open' : null" style="margin-bottom:16px">
+                <summary class="card-header" style="color:var(--text)"><div style="display:inline-block"><h2 style="display:inline">Import a dataset</h2>
+                    <span class="hint" style="margin-left:8px">CSV, JSON or JSONL · up to 10 MB</span></div></summary>
+                <div class="card-body" style="padding-top:0">
+                    <div class="alert alert-error" th:if="${uploadError != null}">
+                        <svg class="icon"><use href="#i-alert"/></svg>
+                        <div><strong th:text="${uploadError}">Problems</strong>. Nothing was saved.
+                            <ul><li th:each="p : ${problems}" th:text="${p}">problem</li></ul></div>
+                    </div>
+                    <div class="grid grid-2">
+                        <form method="post" th:action="@{/datasets/upload}" enctype="multipart/form-data">
+                            <div class="field">
+                                <div class="dropzone">
+                                    <svg class="icon" style="width:22px;height:22px"><use href="#i-upload"/></svg>
+                                    <div>Choose a <strong>.csv</strong>, <strong>.json</strong> or <strong>.jsonl</strong> file</div>
+                                    <label class="sr-only" for="file">File</label>
+                                    <input id="file" type="file" name="file" accept=".csv,.json,.jsonl" required>
+                                </div>
+                            </div>
+                            <div class="field"><label for="name">Name <span class="muted">(optional)</span></label>
+                                <input id="name" type="text" name="name" placeholder="Defaults to the file name"></div>
+                            <div class="field"><label for="description">Description <span class="muted">(optional)</span></label>
+                                <textarea id="description" name="description" placeholder="What does this dataset measure?"></textarea></div>
+                            <button type="submit"><svg class="icon"><use href="#i-upload"/></svg>Validate and import</button>
+                            <div class="help">Every row is checked first. If any row is invalid, nothing is saved and every problem is listed.</div>
+                        </form>
+                        <div>
+                            <div class="section-label">File format</div>
+                            <pre style="margin-bottom:12px">id,category,type,prompt,expected_answer,choices,test_code</pre>
+                            <table>
+                                <thead><tr><th>Type</th><th>What it needs</th></tr></thead>
+                                <tbody>
+                                <tr><td><span class="tag tag-type">SHORT_ANSWER</span></td><td><code>expected_answer</code></td></tr>
+                                <tr><td><span class="tag tag-type">MULTIPLE_CHOICE</span></td><td><code>choices</code> separated by <code>|</code>; the answer is a letter (A, B, C…)</td></tr>
+                                <tr><td><span class="tag tag-type">CODE_PYTHON</span></td><td><code>test_code</code> with <code>assert</code> statements; use JSON or JSONL for multi-line code</td></tr>
+                                <tr><td><span class="tag tag-type">OPEN_ENDED</span></td><td>a reference answer in <code>expected_answer</code>; graded by a judge model</td></tr>
+                                </tbody>
+                            </table>
+                            <p class="small muted" style="margin-top:12px">Examples:
+                                <a th:href="@{/datasets/samples/quick-check.csv}">quick-check.csv</a> ·
+                                <a th:href="@{/datasets/samples/cs-fundamentals.csv}">cs-fundamentals.csv</a> ·
+                                <a th:href="@{/datasets/samples/python-coding.jsonl}">python-coding.jsonl</a> ·
+                                <a th:href="@{/datasets/samples/open-ended.csv}">open-ended.csv</a></p>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <section class="card">
+                <form class="toolbar" method="get" th:action="@{/datasets}">
+                    <div class="search">
+                        <svg class="icon"><use href="#i-search"/></svg>
+                        <label class="sr-only" for="q">Search datasets</label>
+                        <input id="q" type="search" name="q" th:value="${query}" placeholder="Search datasets">
+                    </div>
+                    <a class="btn btn-ghost" th:if="${query != null and !query.isBlank()}" th:href="@{/datasets}">Clear</a>
+                    <span class="spacer"></span>
+                    <span class="count" th:text="${datasets.size()} + ' of ' + ${totalDatasets} + ' datasets'">0 datasets</span>
+                </form>
+                <div th:if="${datasets.isEmpty()}" class="empty-state">
+                    <div class="icon-wrap"><svg><use href="#i-database"/></svg></div>
+                    <h3 th:text="${totalDatasets == 0} ? 'No datasets yet' : 'No datasets match your search'">No datasets</h3>
+                    <p th:if="${totalDatasets == 0}">Import a CSV, JSON or JSONL file of questions to get started.</p>
+                </div>
+                <div class="table-wrap" th:unless="${datasets.isEmpty()}">
+                    <table>
+                        <thead><tr><th>Dataset</th><th class="num">Questions</th><th>Source file</th><th>Imported</th><th></th></tr></thead>
+                        <tbody>
+                        <tr th:each="d : ${datasets}">
+                            <td><a class="primary" th:href="@{/datasets/{id}(id=${d.id()})}" th:text="${d.name()}">Dataset</a>
+                                <div class="secondary" th:if="${d.description() != null}" th:text="${d.description()}">description</div></td>
+                            <td class="num" th:text="${d.questionCount()}">0</td>
+                            <td><span class="mono small muted" th:text="${d.sourceFileName()}">file.csv</span></td>
+                            <td class="muted nowrap" th:text="${#temporals.format(d.createdAt(), 'MMM d, yyyy')}">Dec 6</td>
+                            <td class="num"><a class="btn btn-secondary btn-sm" th:href="@{/runs/new(datasetId=${d.id()})}">
+                                <svg class="icon"><use href="#i-play"/></svg>Evaluate</a></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
     </div>
-
-    <section class="panel">
-        <h2>All datasets</h2>
-        <div th:if="${datasets.isEmpty()}" class="empty">No datasets yet.</div>
-        <table th:unless="${datasets.isEmpty()}">
-            <thead><tr><th>Name</th><th class="num">Questions</th><th>Source file</th><th>Created</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="d : ${datasets}">
-                <td><a th:href="@{/datasets/{id}(id=${d.id()})}" th:text="${d.name()}"></a>
-                    <div class="note" th:if="${d.description() != null}" th:text="${d.description()}"></div></td>
-                <td class="num" th:text="${d.questionCount()}"></td>
-                <td th:text="${d.sourceFileName()}"></td>
-                <td th:text="${#temporals.format(d.createdAt(), 'MMM d, HH:mm')}"></td>
-                <td><a class="btn btn-small" th:href="@{/runs/new(datasetId=${d.id()})}">Evaluate</a></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+</div>
+<div th:replace="~{fragments :: toast}"></div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>

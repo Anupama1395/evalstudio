@@ -1,71 +1,122 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('New run')}"></head>
+<head th:replace="~{fragments :: head('New evaluation')}"></head>
 <body>
-<header th:replace="~{fragments :: nav}"></header>
-<main>
-    <h1>Run an Evaluation</h1>
-    <p class="subtitle">Every selected model answers every selected question. Runs execute in the background.</p>
-    <p class="error" th:if="${error != null}" th:text="${error}"></p>
-
-    <section class="panel">
-        <form class="stack" method="post" th:action="@{/runs}">
-            <label for="datasetId">Dataset</label>
-            <select id="datasetId" name="datasetId" required>
-                <option th:each="d : ${datasets}" th:value="${d.id()}"
-                        th:text="${d.name()} + ' (' + ${d.questionCount()} + ' questions)'"
-                        th:selected="${d.id() == selectedDataset}"></option>
-            </select>
-
-            <label>Models</label>
-            <div th:each="p, s : ${providers}" class="check" th:classappend="${!p.available()} ? 'disabled'">
-                <input type="checkbox" name="models" th:id="'model-' + ${s.index}" th:value="${p.name()}"
-                       th:disabled="${!p.available()}" th:checked="${p.name() == 'mock'}">
-                <label th:for="'model-' + ${s.index}" style="margin:0;font-weight:600">
-                    <span th:text="${p.label()}"></span> <span class="note" th:text="'(' + ${p.kind()} + ')'"></span>
-                    <small th:text="${p.detail()}"></small>
-                </label>
+<svg th:replace="~{fragments :: sprite}"></svg>
+<div class="app">
+    <aside th:replace="~{fragments :: sidebar}"></aside>
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs"><a th:href="@{/runs}">Runs</a><span class="sep">/</span><span class="here">New evaluation</span></div>
+        </header>
+        <main class="content" style="max-width:1040px">
+            <div class="page-header">
+                <div>
+                    <h1>New evaluation</h1>
+                    <p class="lead">Every selected model answers every question in the dataset. Answers are scored automatically,
+                        and anything uncertain goes to the review queue. The run continues in the background.</p>
+                </div>
             </div>
 
-            <label for="sampleSize">Sample size (optional)</label>
-            <input id="sampleSize" type="number" name="sampleSize" min="1" placeholder="All questions">
-            <p class="note">A reproducible random sample (fixed seed). Small local models take a few seconds per answer.</p>
-
-            <label for="name">Run name (optional)</label>
-            <input id="name" type="text" name="name" placeholder="Defaults to dataset name and time">
-
-            <div class="check" style="margin-top:14px">
-                <input type="checkbox" id="useCache" name="useCache" value="true">
-                <label for="useCache" style="margin:0;font-weight:600">Reuse cached answers
-                    <small>If a model already answered the same prompt, reuse that answer (CachingProvider decorator).</small></label>
+            <div class="alert alert-error" th:if="${error != null}">
+                <svg class="icon"><use href="#i-alert"/></svg><div th:text="${error}">Error</div>
             </div>
 
-            <h2 style="margin-top:22px">LLM-as-judge (for open-ended questions)</h2>
-            <p class="note">Open-ended answers cannot be checked by exact match. A judge model grades each one
-                from 1 to 5 against the reference answer with the chosen rubric. Without a judge they all go to
-                human review. Other question types are not affected.</p>
+            <div th:if="${datasets.isEmpty()}" class="card empty-state">
+                <div class="icon-wrap"><svg><use href="#i-database"/></svg></div>
+                <h3>Import a dataset first</h3>
+                <p>An evaluation needs a set of questions with expected answers.</p>
+                <a class="btn" th:href="@{/datasets(upload=1)}">Import a dataset</a>
+            </div>
 
-            <label for="judgeModel">Judge model</label>
-            <select id="judgeModel" name="judgeModel">
-                <option value="">No judge (send open-ended answers to review)</option>
-                <option th:each="p : ${providers}" th:value="${p.name()}" th:disabled="${!p.available()}"
-                        th:text="${p.label()} + (${p.available()} ? '' : ' (not available)')"></option>
-            </select>
+            <form class="card" method="post" th:action="@{/runs}" th:unless="${datasets.isEmpty()}">
+                <div class="form-section">
+                    <div class="section-title"><h2>Dataset</h2><p>The questions to ask, with the expected answers used for scoring.</p></div>
+                    <div>
+                        <div class="field">
+                            <label for="datasetId">Dataset</label>
+                            <select id="datasetId" name="datasetId" required>
+                                <option th:each="d : ${datasets}" th:value="${d.id()}"
+                                        th:text="${d.name()} + ' · ' + ${d.questionCount()} + ' questions'"
+                                        th:selected="${d.id() == selectedDataset}">Dataset</option>
+                            </select>
+                        </div>
+                        <div class="field" style="max-width:260px;margin-bottom:0">
+                            <label for="sampleSize">Questions to use</label>
+                            <input id="sampleSize" type="number" name="sampleSize" min="1" placeholder="All questions">
+                            <div class="help">Pick a smaller number for a quick, repeatable random sample.</div>
+                        </div>
+                    </div>
+                </div>
 
-            <label for="judgeRubric">Rubric</label>
-            <select id="judgeRubric" name="judgeRubric">
-                <option th:each="r : ${rubrics}" th:value="${r.key()}" th:text="${r.label()} + ': ' + ${r.description()}"></option>
-            </select>
+                <div class="form-section">
+                    <div class="section-title"><h2>Models</h2><p>Choose one or more. Models run one after another to keep memory use low.</p></div>
+                    <div class="options">
+                        <label th:each="p, s : ${providers}" class="option" th:classappend="${!p.available()} ? 'disabled'">
+                            <input type="checkbox" name="models" th:id="'model-' + ${s.index}" th:value="${p.name()}"
+                                   th:disabled="${!p.available()}" th:checked="${p.name() == 'mock'}">
+                            <span>
+                                <span class="title" th:text="${p.label()}">Model</span>
+                                <span class="desc">
+                                    <span class="status-dot" th:classappend="${p.available()} ? 'on'"></span><span th:text="${p.kind()}">Local</span>
+                                </span>
+                                <span class="desc" th:text="${p.detail()}">detail</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
 
-            <label for="judgeInstructions">Extra instruction for the judge (optional)</label>
-            <input id="judgeInstructions" type="text" name="judgeInstructions" maxlength="500"
-                   placeholder="e.g. Be strict about technical terminology">
-            <p class="note">Added to a copy of the rubric for this run only; the preset itself never changes.</p>
+                <div class="form-section">
+                    <div class="section-title"><h2>Judge</h2><p>Open-ended answers cannot be checked by matching text. A judge model grades each one from 1 to 5.</p></div>
+                    <div>
+                        <div class="grid grid-2" style="gap:12px">
+                            <div class="field">
+                                <label for="judgeModel">Judge model</label>
+                                <select id="judgeModel" name="judgeModel">
+                                    <option value="">No judge: send open-ended answers to review</option>
+                                    <option th:each="p : ${providers}" th:value="${p.name()}" th:disabled="${!p.available()}"
+                                            th:text="${p.label()} + (${p.available()} ? '' : ' (not available)')">Model</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="judgeRubric">Rubric</label>
+                                <select id="judgeRubric" name="judgeRubric">
+                                    <option th:each="r : ${rubrics}" th:value="${r.key()}" th:text="${r.label()}" th:title="${r.description()}">Correctness</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field" style="margin-bottom:0">
+                            <label for="judgeInstructions">Extra instruction <span class="muted">(optional)</span></label>
+                            <input id="judgeInstructions" type="text" name="judgeInstructions" maxlength="500"
+                                   placeholder="For example: be strict about technical terminology">
+                            <div class="help">Applies to this run only. Questions of other types are scored as usual.</div>
+                        </div>
+                    </div>
+                </div>
 
-            <p><button type="submit">Start evaluation</button></p>
-        </form>
-    </section>
-</main>
-<footer th:replace="~{fragments :: footer}"></footer>
+                <div class="form-section">
+                    <div class="section-title"><h2>Options</h2><p>Naming and reuse of earlier answers.</p></div>
+                    <div>
+                        <div class="field">
+                            <label for="name">Run name <span class="muted">(optional)</span></label>
+                            <input id="name" type="text" name="name" placeholder="Defaults to the dataset name and time">
+                        </div>
+                        <label class="toggle-row" for="useCache">
+                            <input type="checkbox" id="useCache" name="useCache" value="true">
+                            <span><strong>Reuse cached answers</strong>
+                                <span class="help" style="display:block;margin-top:2px">If a model has already answered the exact same prompt, use that answer instead of asking again. Faster, but not a fresh measurement.</span></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-footer">
+                    <a class="btn btn-ghost" th:href="@{/runs}">Cancel</a>
+                    <button type="submit"><svg class="icon"><use href="#i-play"/></svg>Start evaluation</button>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments :: scripts}"></th:block>
 </body>
 </html>
